@@ -1,0 +1,30 @@
+\chapter{Code Guide}
+\label{app:D}
+
+The repository \texttt{booster-catch-gnc} holds all code. Python~3.11 or later; dependencies in \texttt{requirements.txt}.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{10cm}@{}}
+\toprule
+Folder & Contents \\
+\midrule
+\texttt{sim/} & Physics: constants, US76 atmosphere, rocket formulas, 2D ascent model (Chapter~\ref{ch:physics}) \\
+\texttt{nav/} & IMU and GNSS models, error-state Kalman filters (Chapter~\ref{ch:11}) \\
+\texttt{guidance/} & LCvx and SCvx solvers (Chapter~\ref{ch:13}); the three catch guidance laws C, B and S (Chapter~\ref{ch:18}) \\
+\texttt{control/} & Attitude control and thrust allocation (Chapter~\ref{ch:14}) \\
+\texttt{simulator/} & 6-DoF closed-loop simulator (Chapter~\ref{ch:16}), Numba truth model and catch campaign simulator with dispersions and trigger (Chapter~\ref{ch:18}) \\
+\texttt{capture/} & Catch envelope geometry and margins (Chapter~\ref{ch:17}) \\
+\texttt{cpp/} & Header-only C++ core of guidance law C and timing benchmark (Chapter~\ref{ch:20}) \\
+\texttt{web/} & Interactive catch demo for a web browser (Chapter~\ref{ch:20}) \\
+\texttt{data/} & Input data files \\
+\texttt{tests/} & Unit tests (\texttt{make test}) \\
+\texttt{notebooks/} & One notebook per chapter \\
+\texttt{tools/} & Thesis structure and appendix generators \\
+\texttt{thesis/} & This document's LaTeX source \\
+\texttt{docs/} & Claims ledgers and limitation notes per chapter \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Commands: \texttt{make test} runs the unit tests; each chapter's numbers and figures come from \texttt{python -m thesis.chNN.figures.make\_chNN} (Appendix~\ref{app:E}); \texttt{make thesis} builds this document. The Chapter~\ref{ch:18} tuning and the Chapter~\ref{ch:19} campaign are resumable and are run together by \texttt{thesis/ch19/pipeline.sh}.

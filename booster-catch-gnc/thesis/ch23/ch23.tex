@@ -1,0 +1,67 @@
+%% ============================================================================
+%% Chapter 23: Safety, Reliability, Regulation and Environment
+%% Label: Context. Writing phase: 3.
+%% Code: thesis/ch23/figures/make_ch23.py (fig23_reliability, \Nrel... macros).
+%% ============================================================================
+\input{ch23/ch23_numbers}
+
+\chapter{Safety, Reliability, Regulation and Environment}
+\label{ch:23}
+\chapterstatus{Context}{3}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+A rocket that works most of the time is not good enough when it flies over people, through busy airspace and next to a wildlife refuge. This chapter asks how reliable a rocket with many engines can be, what a short flight record can and cannot prove, what the law requires before a launch, and what launches do to the land, air and people around them. Two small computations help: one on engine-out tolerance, one on how many flights it takes to show a high success rate.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The main result of this thesis is a success rate measured in simulation (Chapter~\ref{ch:19}). This chapter explains why such a number must come with an uncertainty, how real reliability is shown, and which outside rules a catch system must satisfy before it flies.
+
+% ----------------------------------------------------------------------------
+\section{Iterative flight testing as an engineering method}
+\label{sec:23:iterative}
+
+There are two broad ways to make a new rocket reliable \tagA. One is to analyse and ground-test as much as possible before the first flight, so that the first flight is likely to succeed. The other is to fly early and often, accept that some flights will fail, and learn from each one. Starship follows the second way \tagA: as of 28~September 2026 it had flown 14 times, with 9 flights counted as successes and 5 as failures \cite{wiki_starship} \tagE. The Falcon~9 record started the same way and now stands at 672 successes in 675 launches (as of August 2026) \cite{wiki_falcon9} \tagE.
+
+Flying to learn has a cost outside the company. After a failure the FAA requires a mishap investigation and corrective actions before the next licence is issued; after Starship Flight~7 broke apart on 16~January 2025, the FAA grounded the vehicle, diverted and delayed dozens of airline flights, and reported public property damage on the Turks and Caicos Islands, with no reported injuries \cite{nbc2025ift7} \tagE. Iterative testing is therefore only acceptable when each test is kept inside risk limits for the public (\cref{sec:23:licensing}).
+
+This thesis does the same thing in simulation, at no risk: the pre-registered test campaign (Chapter~\ref{ch:19}) is a thousand catch attempts, and the design lessons of Chapter~\ref{ch:18} came from failed simulated flights.
+
+\section{Reliability of many-engine vehicles}
+\label{sec:23:engines}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig23_reliability}
+  \caption{(a) Probability of losing the vehicle because of engine failures, for different numbers of engines and engine-out tolerance, when all failures are contained (solid) or 20\,\% of them are uncontained (dashed) \tagM. (b) What a flight record says about the success probability per flight, with a uniform prior \tagM; records from \cite{wiki_starship,wiki_falcon9} \tagE.}
+  \label{fig:23:reliability}
+\end{figure}
+
+More engines mean more things that can fail, but also the chance to keep flying when one does. A simple model shows both sides \tagA. Let each engine fail on a given flight with probability $p$, independently of the others, and let the vehicle survive if no more than $k$ engines fail. Then the probability of losing the vehicle is one minus a binomial sum. Now add one more thing: let a fraction $c$ of failures be \emph{uncontained}, meaning they destroy nearby engines or the vehicle itself; any such failure loses the vehicle.
+
+With $p = 10^{-3}$ and all failures contained, the losses per million flights are \tagM: \NrellossOne{} for a single engine, \NrellossNine{} for nine engines with one-engine-out tolerance, \NrellossTtOne{} for 33 engines with one-out tolerance, and less than one for 33 engines with three-out tolerance (\cref{fig:23:reliability}a, solid). Engine-out tolerance is very powerful. But if 20\,\% of failures are uncontained, the numbers become \NrellossOneUnc, \NrellossNineUnc, \NrellossTtOneUnc{} and \NrellossTtThreeUnc{} per million (dashed lines): the advantage of many engines disappears, and more engines are worse \tagM. The lesson is that a many-engine vehicle is only as good as its ability to keep one engine's failure from spreading.
+
+The Soviet N1 Moon rocket is the classic warning. Its first stage had 30 engines and a control system, KORD, that shut down the opposite engine when one failed, to keep thrust balanced; all four launches between 1969 and 1972 failed before first-stage separation \cite{wiki_n1} \tagE. In at least two of them, a failure in one engine or its lines started a fire that spread, and KORD shut down the whole stage \cite{wiki_n1} \tagE. In the language of the model above, these failures were uncontained, and they were not independent. The independence assumption is the weakest part of the model; common causes (a bad batch of parts, a shared fuel line, a software error) can fail many engines at once \tagA.
+
+\paragraph{What a record can prove.} \Cref{fig:23:reliability}b shows what a flight record says about the true success probability, using the simplest statistical model (each flight is an independent trial, all success rates equally likely beforehand) \tagA. Starship's 9 of 14 gives a mean of \NrelmeanSs\,\%, but anything from \NrelloSs\,\% to \NrelhiSs\,\% is consistent with it (90\,\% interval) \tagM. Falcon~9's 672 of 675 gives \NrelmeanFn\,\% (\NrelloFn\,\% to \NrelhiFn\,\%) \tagM. To show, with 95\,\% confidence, a success rate of at least 99\,\%, \NrelnForNinetyNine{} flights in a row without failure are needed \tagM. This is why the Chapter~\ref{ch:19} campaign uses a thousand simulated flights per guidance law, and reports confidence intervals rather than bare percentages. Test flights are also not identical trials: each one uses a changed vehicle, so early records describe a design that no longer exists \tagA.
+
+\section{Launch and re-entry licensing}
+\label{sec:23:licensing}
+
+In the United States, commercial launches and re-entries need an FAA licence under 14~CFR Part~450, in force since 10~March 2021 \cite{faa2020streamlined} \tagP. Its core is a set of numerical limits on risk to the public (Chapter~\ref{ch:21}): an expected number of public casualties of no more than $1\times10^{-4}$ per launch, an individual casualty probability of no more than $1\times10^{-6}$, and limits for aircraft and critical assets \cite{ecfr_part450} \tagP. The regulation is \emph{performance-based}: it sets the limits and leaves the operator to show, by analysis, how its vehicle and operations meet them \cite{faa2020streamlined} \tagP.
+
+For a catch, the licence matters in two ways \tagA. First, the return of the booster to the launch site is part of the licensed flight, so its failure modes (a missed catch, an engine failure near the tower) must be in the safety analysis. Second, the decision logic for aborting the catch (Chapter~\ref{ch:18}) is a hazard control: like the flight-abort rules of Part~450, it must act on valid data and account for delays.
+
+\section{Range, airspace and debris constraints}
+\label{sec:23:range}
+
+Part~450 requires the operator to set up aircraft hazard areas so that the chance of an aircraft being hit by dangerous debris stays below $1\times10^{-6}$ \cite{ecfr_part450} \tagP; airline traffic is routed around them \tagA. When a vehicle breaks up outside its planned path, debris can fall outside those areas. After Flight~7 the FAA activated a ``Debris Response Area'' to warn aircraft about debris falling outside the closed hazard areas \cite{nbc2025ift7} \tagE. Each such event costs airlines time and fuel and raises the question of how much airspace a launch may close, and how often \tagA.
+
+A booster that returns to its launch site adds one more constraint: its path ends at the pad, near the people and buildings of the launch site, rather than at sea. This is one reason why a reliable catch abort, which turns a bad approach into a controlled miss away from the tower, matters for safety and not only for saving the booster \tagA.
+
+\section{Environmental reviews, noise and emissions}
+\label{sec:23:environment}
+
+Launch sites in the United States also need environmental review under federal law. For Starbase, the FAA published a final Programmatic Environmental Assessment in June 2022 \cite{faa2022pea}; it found no significant impact on the local environment provided that more than 75 mitigation measures were carried out \cite{sfn2022pea} \tagE. The measures included limits on closing the public highway and beach (no closures on 18 holidays, and weekend closures on no more than five weekends per year), notices to nearby communities about engine noise and sonic booms, and monitoring of vegetation and wildlife around the site \cite{sfn2022pea} \tagE. The assessment did not itself grant a launch licence \cite{sfn2022pea} \tagE.
+
+Real operations raised new issues. The first flight damaged the pad and threw debris far beyond it, and a fire burned about 3.5 acres of a nearby wildlife area \cite{sciam2023pad} \tagE. The water deluge system added afterwards led to a state finding that SpaceX had broken environmental rules and to a fine from the U.S.\ Environmental Protection Agency of about \$148{,}000 for discharging industrial water without a permit, according to the Starbase article \cite{wiki_starbase} \tagE.
+
+Methane and oxygen engines emit mainly carbon dioxide and water \tagA. Whether rocket emissions in the upper atmosphere matter at much higher launch rates is an open scientific question that this thesis does not address \tagA.

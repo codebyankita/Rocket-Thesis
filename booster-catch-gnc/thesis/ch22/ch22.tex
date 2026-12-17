@@ -1,0 +1,85 @@
+%% ============================================================================
+%% Chapter 22: Scaling Up and Rocket Transport
+%% Label: Context. Writing phase: 3.
+%% Code: thesis/ch22/figures/make_ch22.py (city-pair table, fig22_p2p, \Npp... macros).
+%% ============================================================================
+\input{ch22/ch22_numbers}
+
+\chapter{Scaling Up and Rocket Transport}
+\label{ch:22}
+\chapterstatus{Context}{3}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+If rockets can be caught and flown again like aircraft, could they one day carry cargo or people between cities on Earth? This chapter looks at what changes when rockets get bigger, what it would take to catch the upper stage as well, and what public plans for rocket transport exist. It then computes, with simple physics, how long a rocket flight between real city pairs would take and how hard the braking would be. The answer is sobering: a simple ballistic flight is fast but brakes far too hard for people, so any passenger system must fly a gentler path.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} Rocket transport would need many landings per day at fixed sites, done precisely and safely: exactly the problem of the catch, repeated. This chapter places the thesis question in that larger, more speculative setting, and marks clearly what is computed, what is reported and what is open.
+
+% ----------------------------------------------------------------------------
+\section{What changes as rockets grow}
+\label{sec:22:scale}
+
+If every length of a rocket is multiplied by $k$, its volume, and so the mass of a full rocket, grows like $k^3$, but the area at its base, where the engines sit, grows only like $k^2$ \tagA. With the same engines packed the same way, thrust would grow like $k^2$ and the thrust-to-weight ratio would fall like $1/k$. A big rocket must therefore pack more thrust into each square metre of its base. The fleet of Chapter~\ref{ch:07} shows this \tagM: Starship has \NppmassRatioLen{} times the liftoff mass of Falcon~9 but only \NppareaRatio{} times its base area, and it makes up the gap with more thrust per area, \SI{\NpptpaS}{MN/m^2} against \SI{\NpptpaF}{MN/m^2}, from higher-pressure engines (Chapter~\ref{ch:03}).
+
+Tank walls scale more kindly. For a fixed tank pressure, the wall thickness needed grows with the radius (Chapter~\ref{ch:04}), so the wall mass grows like $k^3$, the same as the propellant: the structural fraction stays about the same \tagA. Some things get easier with size: drag per tonne falls, because frontal area grows like $k^2$ and mass like $k^3$ \tagA. For landing and catching, size has two sides: a heavier booster has more inertia, so gusts move it less (Chapter~\ref{ch:05}), but the same position error is a smaller fraction of a larger tower's catch box only if the box grows with it, which it need not (Chapter~\ref{ch:17}).
+
+\section{Full reuse: catching the upper stage}
+\label{sec:22:ship}
+
+Chapter~\ref{ch:21} showed that a tonne saved on the upper stage is worth about \Ngaratio{} times a tonne saved on the booster. Catching the ship as well as the booster would therefore save more payload per kilogram of hardware left on the ground \tagM. It is also harder, for three reasons \tagA: the ship returns from orbital speed and must survive re-entry heating (Chapter~\ref{ch:06}); it arrives with little propellant, so it has little time to correct errors in the last seconds; and its approach starts thousands of kilometres away, so the errors it must remove at the end are larger. As of 28~September 2026 no ship had been caught; Flight~15 was planned to try \cite{wiki_starship} \tagE. The guidance problem would be the one studied in this thesis, with a different vehicle, a different envelope and less margin.
+
+\section{Point-to-point transport on Earth: public concepts and military cargo research}
+\label{sec:22:p2p}
+
+In September 2017 SpaceX showed an animation of rocket travel between cities, with trips to ``almost anywhere on Earth in under an hour'' and example times of 22 to 30 minutes: Hong Kong to Singapore 22, Los Angeles to Toronto 24, Los Angeles to New York 25 and New York to Paris 30 \cite{tc2017e2e} \tagE. No timeline was given \cite{tc2017e2e} \tagE.
+
+The U.S.\ Department of the Air Force has studied rocket cargo since 2021. According to Breaking Defense (23~September 2026), the Air Force Research Laboratory's Rocket Cargo program, started in June 2021 to deliver 30 tons of supplies to remote sites, is being wound down; the research focus has moved to small re-entry capsules and to a Space Force Point-to-Point Delivery program, with several commercial companies under small research agreements \cite{bd2026cargo} \tagE. This is a research effort, not an operating service. We note it because it shows that cargo, not passengers, is the first serious use being studied.
+
+\section{Flight time, altitude and g-loads for city pairs (our computation)}
+\label{sec:22:compute}
+
+\begin{table}[t]
+\centering\small
+\caption{Minimum-energy ballistic flights between city pairs \tagM: distance along the Earth's surface, speed and climb angle at the end of the burn, highest altitude, time in the ballistic arc, peak deceleration on a ballistic (no-lift) entry, and the time SpaceX showed in 2017 \cite{tc2017e2e} \tagE. Spherical, non-rotating Earth, no air during the arc \tagA.}
+\label{tab:22:pairs}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+City pair & km & km/s & deg & apogee km & min & peak $g$ & SpaceX min \\
+\midrule
+\csname @@input\endcsname ch22/ch22_pairs_rows.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig22_p2p}
+  \caption{(a) Time in the ballistic arc and (b) peak deceleration of a ballistic entry, for minimum-energy flights, against the distance flown \tagM. Dots: the city pairs of \cref{tab:22:pairs}.}
+  \label{fig:22:p2p}
+\end{figure}
+
+\paragraph{Method.} The simplest rocket trip is a ballistic arc: burn to a speed $v$ at a climb angle $\gamma$, coast with the engines off, and come back down. For a given distance there is one arc that needs the least speed (the minimum-energy arc); its angle and speed have closed forms \cite{curtis2020} \tagP. The time in the arc and its highest point follow from Kepler's equation (Chapter~\ref{ch:06}). For the return into the air, a classic result by Allen and Eggers gives the peak deceleration of a body that enters on a straight, steep path without lift: $a_\text{max} = v^2 \sin\gamma / (2 e H)$, where $H$ is the scale height of the atmosphere (we use \SI{7.2}{km}) \cite{allen1958} \tagP. Remarkably, it does not depend on the vehicle's mass or shape. We assume the arc ends where it began: at the surface, at the same speed and angle \tagA. Earth's rotation, air during ascent and the burn itself are ignored \tagA; a 3-$g$ burn would add about four to seven minutes \tagM.
+
+\paragraph{Results.} \Cref{tab:22:pairs,fig:22:p2p} show the results. New York to Paris (\SI{\NppdistD}{km}) needs \SI{\NppvD}{km/s} at burnout, reaches \SI{\NppapoD}{km} altitude and spends \NpptD{} minutes in the arc; London to Sydney, nearly halfway round the Earth, needs \SI{\NppvE}{km/s}, close to orbital speed (\SI{\NppvOrbit}{km/s}), and takes \NpptE{} minutes \tagM. The times are similar to those SpaceX showed, which include the burns \tagM.
+
+The braking is the problem. A ballistic entry on these arcs peaks at \NppgA{} to \NppgD{}\,$g$ for the shorter trips \tagM. That is far beyond what is acceptable for passengers; NASA's crew health standard limits sustained acceleration by size, direction and duration \cite{nasa_ochmo_accel} \tagP, and these values are many times ordinary launch loads. (London--Sydney comes in shallower, at \NppgE\,$g$, still far too high.) A real passenger rocket would have to avoid a ballistic entry: use lift to stretch the braking (as the Space Shuttle and capsules do), fly a flatter, lower path, or brake with its engines, which costs propellant \tagA. Each choice makes the flight longer or the vehicle heavier. The fast times of the 2017 animation and gentle braking cannot both come for free \tagA.
+
+\section{Human limits: acceleration, vibration, noise, safety}
+\label{sec:22:human}
+
+Acceleration is only one human limit. NASA's standards for crewed spacecraft also limit sudden (transient) accelerations, and they depend on the body's direction: loads from chest to back are tolerated better than loads from head to foot \cite{nasa_ochmo_accel} \tagP. The technical brief notes that for Artemis, special limits were set for crew standing in the vehicle \cite{nasa_ochmo_accel} \tagE.
+
+Safety is the larger question \tagA. Passengers expect airliner safety, with a very small chance of death per flight; Starship's own record in Chapter~\ref{ch:07}, with several failed test flights, shows how far rockets are from that today. A launch site also produces noise and needs a cleared hazard area (Chapters~\ref{ch:21} and~\ref{ch:23}), which makes launching next to a city difficult.
+
+\section{Open problems}
+\label{sec:22:open}
+
+From the chapters of this thesis, rocket transport would need, at least \tagA:
+\begin{itemize}
+  \item a gentle return path, worked out together with vehicle mass and heat-shield design (\cref{sec:22:compute});
+  \item reliability many orders of magnitude above today's (\cref{sec:22:human}, Chapter~\ref{ch:23});
+  \item quick, precise and safe landings or catches at fixed sites, many times a day: the subject of this thesis, scaled up;
+  \item turnaround measured in hours, for which no public data exist yet (Chapter~\ref{ch:21});
+  \item noise, airspace and environmental limits that permit frequent flights near people (Chapter~\ref{ch:23}).
+\end{itemize}
+None of these is known to be impossible. None is solved.

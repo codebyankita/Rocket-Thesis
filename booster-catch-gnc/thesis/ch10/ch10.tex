@@ -1,0 +1,238 @@
+% ============================================================================
+% Chapter 10: Rigid-Body Dynamics
+% Label: Core. Code: sim/quaternion.py, sim/rigid_body.py,
+% thesis/ch10/figures/make_ch10.py. Model numbers are macros (ch10_numbers.tex).
+% ============================================================================
+\input{ch10/ch10_numbers}
+
+\chapter{Rigid-Body Dynamics}
+\label{ch:10}
+\chapterstatus{Core}{1}{Draft v0.1 (2026-10-26)}
+
+\begin{plainbox}
+Hold a broom upright on your palm. To keep it up you do not only move your hand left and right; you also watch which way the broom is \emph{leaning} and how fast it is \emph{turning}. A booster coming home is the same. Chapter~\ref{ch:physics} treated the rocket as a single point that moves. This chapter gives it a body: it can point, lean and spin.
+
+A rigid body needs six numbers to say where it is and how it is turned: three for position and three for orientation. That is why engineers call this a \emph{six-degree-of-freedom} (6-DoF) model. By the end of the chapter you will have the exact equations that the guidance algorithms of Chapter~\ref{ch:13} and the simulator of Chapter~\ref{ch:16} are built on, and the Python code that implements them.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} A tower catch is not only about arriving at the right place. The booster must arrive upright, not rotating, with its catch hardware lined up with the arms. Those are attitude conditions, and attitude is what this chapter adds. The successive-convexification guidance of Chapter~\ref{ch:13} uses exactly the model derived here (\cref{sec:10:model}).
+
+% ----------------------------------------------------------------------------
+\section{Reference frames: inertial, Earth-fixed, body}
+\label{sec:10:frames}
+
+The main point: every vector must be written in some frame, and mixing frames is the most common error in flight dynamics code. We use two frames (\cref{fig:10:frames}).
+
+\begin{figure}[t]
+  \centering
+  \resizebox{0.86\textwidth}{!}{\input{ch10/tikz/fig10_frames}}
+  \caption{The two frames of the landing model. The inertial frame $\mathcal{F}_I$ is fixed to the landing site with axes Up, East and North. The body frame $\mathcal{F}_B$ moves with the vehicle: $\mathbf{b}_x$ points along the vehicle axis from the engines to the nose.}
+  \label{fig:10:frames}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Inertial frame $\mathcal{F}_I$ (Up-East-North).} Origin at the landing site; $\mathbf{e}_1$ points up, $\mathbf{e}_2$ east, $\mathbf{e}_3$ north. Over the last minutes of a landing, a few kilometres from the pad, we treat the ground as flat and not rotating \tagA. This is the frame used by Szmuk and Açıkmeşe \cite{szmuk2018}, so our results can be compared with theirs.
+  \item \textbf{Body frame $\mathcal{F}_B$.} Origin at the centre of mass (CoM); $\mathbf{b}_x$ along the vehicle's long axis, toward the nose; $\mathbf{b}_y$ and $\mathbf{b}_z$ complete a right-handed set. Thrust, engine positions and the inertia matrix are naturally written here.
+\end{itemize}
+
+\begin{whynotbox}[Why may we ignore Earth's rotation here?]
+Earth turns at $\omega_E = \SI{7.29e-5}{rad/s}$ \cite{nga_wgs84}. In a frame fixed to the rotating Earth, a body moving at speed $v$ feels a Coriolis acceleration of at most $2\omega_E v$. At \SI{300}{m/s} this is about \SI{0.04}{m/s^2}, or 0.4\% of gravity. Over a one-minute landing burn it shifts the touchdown point by tens of metres if ignored completely, which is why a real guidance system includes it, but it does not change the structure of the problem. Over the \SI{25}{s} simulated in Part~III its effect is smaller still, so neither the simulator nor the guidance includes it \tagA.
+\end{whynotbox}
+
+% ----------------------------------------------------------------------------
+\section{Euler angles, rotation matrices and quaternions}
+\label{sec:10:attitude}
+
+The main point: orientation can be stored as three angles, a $3\times3$ matrix, or four numbers called a quaternion. Angles are easy to read but break at certain orientations; matrices are safe but redundant; quaternions are compact, safe, and what flight code uses.
+
+\subsection{The rotation matrix}
+A \textbf{direction cosine matrix} (DCM) $C_{I/B}$ converts a vector written in body axes into the same vector written in inertial axes:
+\begin{equation}
+  \mathbf{v}_I = C_{I/B}\,\mathbf{v}_B, \qquad C_{B/I} = C_{I/B}^{-1} = C_{I/B}^{\mathsf T}.
+  \label{eq:10:dcm}
+\end{equation}
+Its columns are the body axes written in inertial coordinates. It is \emph{orthonormal} ($C^{\mathsf T}C = I$) with determinant $+1$, so it has nine numbers but only three degrees of freedom.
+
+\subsection{Euler angles and gimbal lock}
+The familiar description uses three successive rotations: yaw $\psi$ about the vertical, then pitch $\theta$, then roll $\phi$ (a ``3-2-1'' sequence). The DCM is the product of three elementary rotations. The weakness shows up when the attitude rates are written in terms of the angles: the formula for $\dot\psi$ contains $1/\cos\theta$, which is infinite at $\theta = \pm 90^\circ$. At that attitude, yaw and roll describe the same motion and one degree of freedom is lost. This is called \textbf{gimbal lock}.
+
+\begin{whynotbox}[Why does gimbal lock matter for a booster?]
+A returning booster flips around and, in the flight of Chapter~\ref{ch:13}, flies with its axis horizontal: a tilt of exactly $90^\circ$. With pitch measured from the horizon, that is the singular attitude of the 3-2-1 sequence. Flight software that integrates Euler angles would divide by zero at the moment the vehicle is most dynamic. Quaternions have no such point.
+\end{whynotbox}
+
+\subsection{Unit quaternions}
+A \textbf{unit quaternion} stores a rotation by angle $a$ about a unit axis $\mathbf{n}$ as four numbers \cite{sola2017}:
+\begin{equation}
+  q = \begin{bmatrix} q_0 \\ \mathbf{q}_v \end{bmatrix}
+    = \begin{bmatrix} \cos(a/2) \\ \sin(a/2)\,\mathbf{n} \end{bmatrix}, \qquad \|q\| = 1 .
+  \label{eq:10:quat}
+\end{equation}
+We use the scalar-first Hamilton convention and write $q = q_{B/I}$, the attitude of the body relative to the inertial frame, as in \cite{szmuk2018}. Two quaternions combine with the \textbf{Hamilton product}
+\begin{equation}
+  p \otimes q = \begin{bmatrix} p_0 q_0 - \mathbf{p}_v\cdot\mathbf{q}_v \\ p_0\mathbf{q}_v + q_0\mathbf{p}_v + \mathbf{p}_v\times\mathbf{q}_v \end{bmatrix}.
+  \label{eq:10:hamilton}
+\end{equation}
+A vector rotates as $[0;\mathbf{v}_I] = q\otimes[0;\mathbf{v}_B]\otimes q^{*}$, with $q^{*} = [q_0; -\mathbf{q}_v]$ the conjugate. Expanding this product gives the DCM in terms of $q$:
+\begin{equation}
+C_{I/B}(q) = \begin{bmatrix}
+1-2(q_2^2+q_3^2) & 2(q_1q_2-q_0q_3) & 2(q_1q_3+q_0q_2)\\
+2(q_1q_2+q_0q_3) & 1-2(q_1^2+q_3^2) & 2(q_2q_3-q_0q_1)\\
+2(q_1q_3-q_0q_2) & 2(q_2q_3+q_0q_1) & 1-2(q_1^2+q_2^2)\end{bmatrix}.
+  \label{eq:10:dcmq}
+\end{equation}
+The top-left entry is the cosine of the angle between the body axis $\mathbf{b}_x$ and the vertical $\mathbf{e}_1$. So the \textbf{tilt} from vertical is
+\begin{equation}
+  \cos(\text{tilt}) = 1 - 2(q_2^2 + q_3^2).
+  \label{eq:10:tilt}
+\end{equation}
+This simple expression is why a tilt limit becomes a second-order cone constraint on $q$ in Chapter~\ref{ch:13}.
+
+\subsection{Quaternion kinematics}
+If the body turns with angular velocity $\boldsymbol\omega_B$ (in body axes), then over a short time $\dd t$ it rotates by the small angle $\|\boldsymbol\omega_B\|\dd t$ about $\boldsymbol\omega_B$. By \cref{eq:10:quat} that rotation is $\delta q \approx [1;\tfrac12\boldsymbol\omega_B\dd t]$. Applied in the body frame, it multiplies on the right: $q(t+\dd t) = q\otimes\delta q$. Subtracting $q(t)$ and dividing by $\dd t$:
+\begin{equation}
+  \dot q = \tfrac12\, q \otimes \begin{bmatrix}0\\ \boldsymbol\omega_B\end{bmatrix} = \tfrac12\,\Omega(\boldsymbol\omega_B)\, q, \qquad
+  \Omega(\boldsymbol\omega) = \begin{bmatrix} 0 & -\omega_x & -\omega_y & -\omega_z\\ \omega_x & 0 & \omega_z & -\omega_y\\ \omega_y & -\omega_z & 0 & \omega_x\\ \omega_z & \omega_y & -\omega_x & 0\end{bmatrix}.
+  \label{eq:10:qdot}
+\end{equation}
+The equation is linear in $q$ and has no singular points. Its one weakness is numerical: integration error slowly changes $\|q\|$ away from 1.
+
+\begin{workedbox}[Example W4: quaternion norm drift]
+A body with inertia $\mathrm{diag}(1,2,3)$ tumbles freely with rates near \SI{1}{rad/s}. Integrating \cref{eq:10:qdot} with fourth-order Runge-Kutta (RK4) at a coarse \SI{0.05}{s} step for \SI{200}{s}, the norm drifts by $\NxnormErrRaw$ \tagM. Dividing $q$ by its norm after each step keeps the error at machine precision (\cref{fig:10:quat}, left). Flight code commonly renormalises \tagA; our simulator does so after every step.
+\end{workedbox}
+
+% ----------------------------------------------------------------------------
+\section{Variable-mass translational dynamics}
+\label{sec:10:translation}
+
+The main point: the translational equation is the one from Chapter~\ref{ch:physics}, with the thrust now pointing wherever the body points.
+
+\Cref{eq:varmass} gave $m\,\dd\mathbf{v}/\dd t = \mathbf{F}_{\text{thrust}} + \mathbf{F}_{\text{ext}}$ for a variable-mass vehicle in an inertial frame. The engines push along directions fixed in the body, so the thrust is naturally written as $\mathbf{T}_B$ and must be rotated into the inertial frame:
+\begin{equation}
+  \dot{\mathbf{r}}_I = \mathbf{v}_I, \qquad
+  \dot{\mathbf{v}}_I = \frac{1}{m}\, C_{I/B}(q)\,\big(\mathbf{T}_B + \mathbf{F}_{\text{aero},B}\big) + \mathbf{g}_I, \qquad
+  \dot m = -\frac{\|\mathbf{T}_B\|}{\Isp\, g_0}.
+  \label{eq:10:trans}
+\end{equation}
+Here $\mathbf{g}_I = -g\,\mathbf{e}_1$. The mass equation is \cref{eq:c} rearranged: $\mdot = T/c$ with $c = \Isp g_0$. The term $C_{I/B}\mathbf{T}_B$ is where translation and rotation meet: to push sideways, a rocket must first turn.
+
+% ----------------------------------------------------------------------------
+\section{Rotational dynamics and gimbal torques}
+\label{sec:10:rotation}
+
+The main point: torque changes angular momentum, and because the body frame itself rotates, the equation picks up a gyroscopic term $\boldsymbol\omega\times J\boldsymbol\omega$.
+
+\subsection{Euler's rotation equation}
+The angular momentum about the CoM is $\mathbf{H} = J\boldsymbol\omega$, with $J$ the $3\times3$ inertia matrix (kg\,m$^2$) in body axes. Newton's second law for rotation holds in the inertial frame: $(\dd\mathbf{H}/\dd t)_I = \mathbf{M}$, the net external moment. The \textbf{transport theorem} relates the rate of change seen in a rotating frame to the inertial one: $(\dd\mathbf{H}/\dd t)_I = (\dd\mathbf{H}/\dd t)_B + \boldsymbol\omega\times\mathbf{H}$. With $J$ constant in the body frame, $(\dd\mathbf{H}/\dd t)_B = J\dot{\boldsymbol\omega}$, so
+\begin{equation}
+  J\dot{\boldsymbol\omega}_B = \mathbf{M}_B - \boldsymbol\omega_B\times J\boldsymbol\omega_B .
+  \label{eq:10:euler}
+\end{equation}
+The last term is the gyroscopic coupling. It vanishes for a body spinning about a principal axis, but it can make spin about some axes unstable.
+
+\begin{workedbox}[Example W5: the tennis-racket effect]
+A rigid body with principal inertias $\mathrm{diag}(1,2,3)$ spins at \SI{1}{rad/s} about the \emph{intermediate} axis, with a $10^{-3}$\,rad/s disturbance on the other two. \Cref{eq:10:euler} with $\mathbf{M}=0$ predicts that the spin periodically flips over (\cref{fig:10:quat}, right). Spin about the smallest or largest axis is stable. The simulation conserves kinetic energy to $\NxenergyErr$ and the magnitude of angular momentum to $\NxmomErr$ (relative) over \SI{60}{s} \tagM, which is the main check that the rotational code is correct (unit test \texttt{test\_torque\_free\_conserves\_energy\_and\_angular\_momentum}).
+\end{workedbox}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig10_quaternion_dzhanibekov}
+  \caption{Left: quaternion norm error with and without renormalisation (W4). Right: torque-free spin about the intermediate principal axis is unstable and flips periodically (W5). Both \tagM.}
+  \label{fig:10:quat}
+\end{figure}
+
+\subsection{Gimbal torques}
+An engine at position $\mathbf{r}_T$ (body axes, measured from the CoM) with thrust $\mathbf{T}_B$ produces the moment
+\begin{equation}
+  \mathbf{M}_B = \mathbf{r}_T\times\mathbf{T}_B .
+  \label{eq:10:gimbal}
+\end{equation}
+The engines sit behind the CoM, so $\mathbf{r}_T \approx -\ell\,\mathbf{b}_x$. Tilting the thrust by a gimbal angle $\delta$ gives a side force $T\sin\delta$ at lever arm $\ell$, a torque of $T\ell\sin\delta$. This is \textbf{thrust vector control}: the main engine steers the vehicle. Chapter~\ref{ch:14} covers the actuators.
+
+\begin{workedbox}[Example W1 and W2: how quickly can one engine turn a booster?]
+\textbf{Inertia (W1).} Model the landing booster as a thin-walled cylinder of mass $m=\NxmLand$\,t, radius \SI{1.85}{m} (diameter \tagP~\cite{spacex_f9}) and length $L=\NxL$\,m \tagA. Then $J_{xx} = mR^2 = \NxIxx\times10^{3}$\,kg\,m$^2$ and $J_{yy} = J_{zz} = m(R^2/2 + L^2/12) = \NxIyy\times10^{6}$\,kg\,m$^2$ \tagM. The vehicle is about 40 times harder to turn end over end than to roll.
+
+\textbf{Gimbal authority (W2).} One engine at \SI{845}{kN} \tagP, lever arm $\ell = \NxlArm$\,m \tagA, gimbal $\delta = 3^\circ$: torque $T\ell\sin\delta = \Nxtau$\,kN\,m, angular acceleration $\Nxtau\times10^3 / (\NxIyy\times10^6) = \NxalphaDeg^\circ$/s$^2$. Starting from rest, the booster turns $10^\circ$ in $\sqrt{2\theta/\alpha} = \NxtTen$\,s \tagM. Gimbal control is powerful, but only while an engine is burning; during the coast and descent, grid fins (Chapter~\ref{ch:05}) and cold-gas thrusters provide control.
+\end{workedbox}
+
+% ----------------------------------------------------------------------------
+\section{Aerodynamic forces and moments}
+\label{sec:10:aero}
+
+The main point: air pushes on the vehicle at the centre of pressure (CoP). If the CoP is not at the CoM, that push creates a torque.
+
+The aerodynamic force in body axes is usually split into an \textbf{axial} part along $-\mathbf{b}_x$ and a \textbf{normal} part perpendicular to the axis:
+\begin{equation}
+  \mathbf{F}_{\text{aero},B} = q_\infty S\,\big(-C_A\,\mathbf{b}_x + C_N\,\hat{\mathbf{n}}\big), \qquad
+  \mathbf{M}_{\text{aero},B} = \mathbf{r}_{\text{cp}}\times\mathbf{F}_{\text{aero},B},
+  \label{eq:10:aero}
+\end{equation}
+with dynamic pressure $q_\infty = \tfrac12\rho\|\mathbf{v}_{\text{rel}}\|^2$, reference area $S$, axial and normal coefficients $C_A$ and $C_N$ (functions of Mach number and of the angle between the axis and the airflow), unit vector $\hat{\mathbf{n}}$ toward the side the air is pushing, and $\mathbf{r}_{\text{cp}}$ the position of the CoP relative to the CoM. A vehicle is \emph{statically stable} when its CoP lies behind its CoM, like the feathers on an arrow. For a booster falling engines-first, ``behind'' means above: with its heavy engines leading and its CoP above the CoM, it tends to stay engines-first (Chapter~\ref{ch:05}); grid fins near the top add steering, not stability. Chapter~\ref{ch:05} gives the coefficients. The code accepts an \texttt{aero} function but this chapter's examples, like Szmuk and Açıkmeşe \cite{szmuk2018}, set it to zero.
+
+% ----------------------------------------------------------------------------
+\section{Engine-out and asymmetric thrust}
+\label{sec:10:engineout}
+
+The main point: if one engine in a cluster fails, the remaining thrust no longer passes through the CoM, and the vehicle starts to spin unless the other engines gimbal to cancel the torque.
+
+\begin{workedbox}[Example W3: engine-out during a three-engine landing burn]
+Consider three engines in a row at lateral offsets $-d$, $0$, $+d$ with $d = \Nxd$\,m \tagA, all at lever arm $\ell = \NxlArm$\,m behind the CoM. The engine at $+d$ fails. The two survivors produce the yaw moment $dT$ about $\mathbf{b}_z$ (\cref{eq:10:gimbal}).
+
+\textbf{Required correction.} Gimbal both survivors by $\delta$ in yaw. Their side forces at the tail add $-2\ell T\sin\delta$, and the offset engine's moment arm shrinks to $dT\cos\delta$. Setting the sum to zero:
+\[
+  -2\ell T\sin\delta + dT\cos\delta = 0 \quad\Longrightarrow\quad \delta = \arctan\frac{d}{2\ell} = \NxdeltaReq^\circ \text{ \tagM}.
+\]
+\textbf{Without correction} the booster yaws at $\NxrateNoFix^\circ$/s after \SI{3}{s} and is $\NxtiltNoFix^\circ$ from vertical. \textbf{With the $\NxdeltaReq^\circ$ correction} the tilt stays at $\NxtiltFix^\circ$ (\cref{fig:10:engineout}). The correction is small, but the failure must be detected within a fraction of a second. That is the job of fault detection, isolation and recovery (Chapter~\ref{ch:15}).
+\end{workedbox}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig10_engine_out}
+  \caption{Engine-out in a three-engine row (W3) \tagM. Without a gimbal correction the asymmetric thrust spins the booster over within seconds; a $\NxdeltaReq^\circ$ yaw of the two remaining engines cancels the moment exactly.}
+  \label{fig:10:engineout}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\section{The full 6-DoF model as coded}
+\label{sec:10:model}
+
+The main point: fourteen first-order differential equations describe the vehicle. The same equations, written once in \texttt{sim/rigid\_body.py} and once symbolically in \texttt{guidance/scvx.py}, are used for simulation and for guidance.
+
+\begin{equation}
+\boxed{
+\begin{aligned}
+  \dot m &= -\alpha_{\dot m}\textstyle\sum_i\|\mathbf{T}_{B,i}\|, && \alpha_{\dot m} = 1/(\Isp g_0)\\
+  \dot{\mathbf{r}}_I &= \mathbf{v}_I\\
+  \dot{\mathbf{v}}_I &= \tfrac1m\,C_{I/B}(q)\big(\textstyle\sum_i \mathbf{T}_{B,i} + \mathbf{F}_{\text{aero},B}\big) + \mathbf{g}_I\\
+  \dot q &= \tfrac12\,\Omega(\boldsymbol\omega_B)\,q\\
+  J\dot{\boldsymbol\omega}_B &= \textstyle\sum_i \mathbf{r}_{T,i}\times\mathbf{T}_{B,i} + \mathbf{M}_{\text{aero},B} - \boldsymbol\omega_B\times J\boldsymbol\omega_B
+\end{aligned}}
+  \label{eq:10:full}
+\end{equation}
+State $\mathbf{x} = [m,\ \mathbf{r}_I,\ \mathbf{v}_I,\ q,\ \boldsymbol\omega_B] \in\mathbb{R}^{14}$; control $\mathbf{T}_{B,i}$, the thrust vector of each engine in body axes.
+
+\paragraph{Assumptions \tagA.}
+\begin{itemize}[nosep]
+  \item Flat, non-rotating ground frame.
+  \item Constant inertia and CoM position. A real booster's CoM moves as propellant drains, and the exhaust carries away angular momentum (``jet damping''). Both effects are slow compared with a landing burn and are neglected here, as in \cite{szmuk2018}, and in the simulator of Chapter~\ref{ch:16} \tagA.
+  \item Engines are point forces; propellant slosh and structural bending are ignored.
+\end{itemize}
+
+\paragraph{Verification.} \Cref{tab:10:tests} lists the unit tests. The most important cross-check against Chapter~\ref{ch:physics}: a vertical burn in the 6-DoF code gains exactly $c\ln(m_0/m_f) - g t$, the rocket equation with gravity loss.
+
+\begin{table}[t]
+\centering\small
+\caption{Unit tests for the 6-DoF code (\texttt{tests/test\_ch10\_ch13.py}).}
+\label{tab:10:tests}
+\begin{tabular}{@{}p{6.2cm}p{7.6cm}@{}}
+\toprule
+Test & What it proves \\
+\midrule
+Rotation matrix orthonormal; equals $q\otimes v\otimes q^*$ & \Cref{eq:10:dcmq,eq:10:hamilton} are consistent \\
+$90^\circ$ about $\mathbf{e}_3$ maps $\mathbf{e}_1$ to $\mathbf{e}_2$ & Sign convention is right-handed \\
+Constant-rate integration of \cref{eq:10:qdot} & Kinematics match the axis-angle formula \\
+Torque-free tumbling & Energy and angular momentum conserved \\
+Vertical burn & Matches the rocket equation of Chapter~\ref{ch:physics} \\
+Gimbal torque & Sign and size of \cref{eq:10:gimbal} \\
+\bottomrule
+\end{tabular}
+\end{table}

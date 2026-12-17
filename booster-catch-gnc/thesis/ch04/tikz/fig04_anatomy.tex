@@ -1,0 +1,38 @@
+% Figure 4.1: parts of a reusable booster (schematic, not to scale), Super Heavy-like layout.
+\begin{tikzpicture}[font=\scriptsize, >=Stealth, lab/.style={anchor=west, align=left}]
+  \def\w{1.6}
+  % body outline
+  \draw[thick, fill=gray!6] (0,0) rectangle (\w,9.0);
+  % aft section and engines
+  \fill[gray!25] (0,0) rectangle (\w,0.9);
+  \foreach \x in {0.25,0.55,0.8,1.05,1.35} {\fill[gray!60] (\x-0.1,-0.35) -- (\x+0.1,-0.35) -- (\x+0.05,0) -- (\x-0.05,0) -- cycle;}
+  % LOX tank
+  \fill[blue!8] (0,0.9) rectangle (\w,5.4);
+  \draw[thick] (0,0.9) .. controls (0.5,1.2) and (1.1,1.2) .. (\w,0.9);
+  % methane tank
+  \fill[orange!10] (0,5.4) rectangle (\w,8.0);
+  % domes (drawn after the fills)
+  \draw[thick, blue!50!black] (0,5.2) .. controls (0.5,5.75) and (1.1,5.75) .. (\w,5.2);
+  \draw[thick] (0,7.8) .. controls (0.5,8.3) and (1.1,8.3) .. (\w,7.8);
+  % feed line through LOX tank
+  \draw[orange!70!black, very thick] (0.8,5.5) -- (0.8,1.0);
+  % interstage, grid fins, catch pins
+  \fill[gray!18] (0,8.0) rectangle (\w,9.0);
+  \foreach \yy in {8.6} {\draw[thick] (-0.45,\yy-0.25) rectangle (0,\yy+0.25); \draw[thick] (\w,\yy-0.25) rectangle (\w+0.45,\yy+0.25);
+    \foreach \k in {0.1,0.2,0.3,0.4} {\draw (-0.45+\k,\yy-0.25) -- (-0.45+\k,\yy+0.25); \draw (\w+\k-0.05,\yy-0.25) -- (\w+\k-0.05,\yy+0.25);}}
+  \fill (\w,8.15) rectangle (\w+0.18,8.3);
+  % labels (right)
+  \draw[->] (2.4,8.8) node[lab] {hot-staging (vented) interstage} -- (1.65,8.8);
+  \draw[->] (2.4,8.3) node[lab] {grid fin; catch pin / catch point} -- (2.05,8.5);
+  \draw[->] (2.4,7.6) node[lab] {forward dome} -- (1.4,8.1);
+  \draw[->] (2.4,6.7) node[lab] {fuel tank (liquid methane)} -- (1.6,6.7);
+  \draw[->] (2.4,5.6) node[lab] {common dome (bulkhead) \\ between the tanks} -- (1.4,5.6);
+  \draw[->] (2.4,3.4) node[lab] {oxidizer tank (liquid oxygen)} -- (1.6,3.4);
+  \draw[->] (2.4,2.6) node[lab] {fuel feed line through \\ the oxygen tank} -- (0.85,2.6);
+  \draw[->] (2.4,1.2) node[lab] {aft dome} -- (1.4,1.05);
+  \draw[->] (2.4,0.5) node[lab] {engine section: thrust structure, \\ engines, gimbal actuators, \\ thrusters} -- (1.6,0.5);
+  \draw[->] (2.4,-0.35) node[lab] {engine nozzles} -- (1.45,-0.25);
+  % size note
+  \draw[<->] (-0.8,0) -- (-0.8,9.0) node[midway, left, rotate=90, anchor=south] {about 70 m};
+  \draw[<->] (0,-0.75) -- (\w,-0.75) node[midway, below] {9 m};
+\end{tikzpicture}

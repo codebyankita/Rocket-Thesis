@@ -1,0 +1,50 @@
+\texttt{m\_dry} & 275000.0 & kg, Block 1/2 empty mass & \tagE \\
+\texttt{m\_prop0} & 80000.0 & kg, propellant at the start of the segment & \tagA \\
+\texttt{length} & 71.0 & m & \tagE \\
+\texttt{diameter} & 9.0 & m & \tagE \\
+\texttt{l\_gimbal} & 25.0 & m, CoM above the gimbal plane & \tagA \\
+\texttt{r\_center} & 1.4 & m, radius of the three centre engines & \tagA \\
+\texttt{T\_engine} & 2452e3 & N, Raptor 3 nominal sea level & \tagE \\
+\texttt{isp} & 350.0 & s, Raptor 3 sea level & \tagE \\
+\texttt{throttle\_min} & 0.40 &  & \tagE \\
+\texttt{throttle\_tau} & 0.10 & s, throttle response lag & \tagA \\
+\texttt{gimbal\_max} & 15.0 deg &  & \tagA \\
+\texttt{gimbal\_rate} & 30.0 deg/s &  & \tagA \\
+\texttt{gimbal\_tau} & 0.05 & s & \tagA \\
+\texttt{delay\_steps} & 3 & control steps of delay (30 ms at 100 Hz) & \tagA \\
+\texttt{cd\_axial} & 1.2 &  & \tagA \\
+\texttt{cd\_side} & 1.0 &  & \tagA \\
+\texttt{x\_cp} & 10.0 & m, centre of pressure above the CoM & \tagA \\
+\texttt{wind\_steady} & (0.0, 5.0, 0.0) & m/s, Up, East, North & \tagA \\
+\texttt{gust\_sigma} & 1.5 & m/s per axis & \tagA \\
+\texttt{gust\_tau} & 5.0 & s & \tagA \\
+\texttt{h\_catch} & 60.0 & m, catch point above the ground (altimeter offset) & \tagA \\
+\texttt{wn\_att} & 1.0 & rad/s; Chapter 14 used 1.5, lowered here (Chapter 16) & \tagA \\
+\texttt{wn\_pos} & 0.1 & rad/s, horizontal loop; limited by the tail-wag zero (Chapter 16) & \tagA \\
+\texttt{wi\_pos\_frac} & 0.15 & integral corner as a fraction of the loop bandwidth & \tagA \\
+\texttt{wn\_vert} & 0.6 & rad/s, vertical loop (throttle; no tail-wag zero) & \tagA \\
+\texttt{slew\_max} & 5.0 deg/s & attitude-command slew limit & \tagA \\
+\texttt{alpha\_max} & 0.15 & rad/s\textasciicircum{}2, angular-acceleration command limit & \tagA \\
+\texttt{tilt\_max} & 10.0 deg &  & \tagA \\
+\texttt{ff\_tau} & 0.2 & s, filter on the attitude-rate feedforward & \tagA \\
+\texttt{dob\_tau} & 1.0 & s, disturbance-observer filter; 0 switches it off & \tagA \\
+\texttt{ff\_ref} & 1.0 & feedforward of the reference attitude rate and acceleration & -- \\
+\texttt{ff\_gain} & 0.0 & 0 = no attitude-rate feedforward (destabilises, Section 16.4) & -- \\
+\midrule
+\texttt{D} & 9 m (9 to 9) & booster diameter & \tagE \\
+\texttt{l\_pin} & 40 m (30 to 45) & catch pins above the centre of mass & \tagA \\
+\texttt{l\_base} & 62 m (55 to 66) & catch pins above the engine skirt (base) & \tagA \\
+\texttt{pin\_out} & 1 m (0.6 to 1.5) & pin length outside the tank wall & \tagA \\
+\texttt{pin\_w} & 0.8 m (0.5 to 1.2) & pin width along the arm & \tagA \\
+\texttt{rail\_L} & 4 m (2.5 to 6) & usable rail length along each arm & \tagA \\
+\texttt{gap} & 14 m (12 to 18) & distance between open arms at pin level & \tagA \\
+\texttt{c\_y} & 0.5 m (0.25 to 1) & side clearance kept to an open arm & \tagA \\
+\texttt{t\_c} & 3 s (1.5 to 5) & arm closing time & \tagA \\
+\texttt{v\_side} & 1 m/s (0.5 to 2) & largest sideways speed into the arm bumpers & \tagA \\
+\texttt{c\_z} & 0.2 m (0.1 to 0.5) & pin clearance above the rail while the arms close & \tagA \\
+\texttt{band} & 3 m (2 to 5) & height of the bumper band (pins may be at most this high) & \tagA \\
+\texttt{stroke} & 1 m (0.5 to 2) & rail shock-absorber stroke & \tagA \\
+\texttt{n\_load} & 3 g (2 to 5) & allowed deceleration while the rails absorb the drop & \tagA \\
+\texttt{comply} & 0.3 m (0.15 to 0.6) & bumper compliance (how much a tilted body can push in) & \tagA \\
+\texttt{c\_T} & 4 m (2 to 8) & clearance between the engine skirt and the tower at nominal & \tagA \\
+\texttt{e\_stab} & 0.15 m (0.05 to 0.3) & stabilizer-pin capture range (roll alignment) & \tagA \\

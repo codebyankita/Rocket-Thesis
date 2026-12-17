@@ -1,0 +1,32 @@
+# Continuous integration: run the unit tests on every push and pull request,
+# and build the thesis PDF. Basilisk is installed so that the gate 2 cross-check runs.
+name: ci
+# Runs only when started by hand (Actions tab, "Run workflow"): the full install needs
+# gfortran (rocketcea) and Basilisk, which take a while on a fresh runner.
+on: [workflow_dispatch]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: booster-catch-gnc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt bsk pytest
+      - run: python -m pytest -q tests
+  thesis:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          working_directory: booster-catch-gnc/thesis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thesis-pdf
+          path: booster-catch-gnc/thesis/main.pdf

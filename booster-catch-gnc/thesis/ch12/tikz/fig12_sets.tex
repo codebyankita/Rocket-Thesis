@@ -1,0 +1,29 @@
+% Figure 12.1: convex set, non-convex set, and the second-order cone.
+\begin{tikzpicture}[>=Stealth, font=\small]
+  % (a) convex set
+  \begin{scope}
+    \node[font=\bfseries] at (1.2,2.6) {(a) Convex};
+    \draw[thick, fill=blue!10] (0,0.3) .. controls (0.1,1.9) and (1.9,2.3) .. (2.4,1.2) .. controls (2.7,0.3) and (1.0,-0.4) .. (0,0.3);
+    \fill (0.5,0.5) circle (0.05); \fill (2.0,1.5) circle (0.05);
+    \draw[thick, blue!70!black] (0.5,0.5) -- (2.0,1.5);
+    \node[font=\footnotesize, align=center] at (1.2,-0.6) {every segment\\stays inside};
+  \end{scope}
+  % (b) non-convex annulus (thrust between T_min and T_max)
+  \begin{scope}[xshift=5.0cm, yshift=1.0cm]
+    \node[font=\bfseries] at (0,1.6) {(b) Non-convex};
+    \fill[orange!15, even odd rule] (0,0) circle (1.25) (0,0) circle (0.55);
+    \draw[thick] (0,0) circle (1.25); \draw[thick] (0,0) circle (0.55);
+    \fill (-0.95,0.2) circle (0.05); \fill (0.95,-0.2) circle (0.05);
+    \draw[thick, red!70!black, dashed] (-0.95,0.2) -- (0.95,-0.2);
+    \node[font=\footnotesize, align=center] at (0,-1.55) {$T_{\min}\le\|\mathbf{T}\|\le T_{\max}$:\\the segment leaves the set};
+  \end{scope}
+  % (c) second-order cone
+  \begin{scope}[xshift=9.6cm, yshift=-0.2cm]
+    \node[font=\bfseries] at (0,2.8) {(c) Second-order cone};
+    \fill[green!10] (0,0) -- (-1.3,2.2) arc (180:360:1.3 and 0.3) -- cycle;
+    \draw[thick] (0,0) -- (-1.3,2.2); \draw[thick] (0,0) -- (1.3,2.2);
+    \draw[thick] (0,2.2) ellipse (1.3 and 0.3);
+    \draw[->] (0,0) -- (0,2.6) node[right] {$t$};
+    \node[font=\footnotesize, align=center] at (0,-0.55) {$\|\mathbf{x}\|_2\le t$};
+  \end{scope}
+\end{tikzpicture}

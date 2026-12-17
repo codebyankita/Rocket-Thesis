@@ -1,0 +1,45 @@
+%% ============================================================================
+%% Chapter 25: Conclusion
+%% Label: Core. Writing phase: 2. Numbers: Chapter 19 macros (\Nq...).
+%% ============================================================================
+
+\chapter{Conclusion}
+\label{ch:25}
+\chapterstatus{Core}{2}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+We asked whether a booster steered by a method that plans its whole motion, including how it tilts and turns, gets caught by the tower more often than one steered by simpler methods. In our simulation it does: about \NqpS{} catches in a hundred, against \NqpC{} for a carefully tuned classical method and \NqpB{} for a simpler optimising method, and it uses a little less propellant. But there is a catch of our own: the advantage only holds if the planning computer is fast. When we made its plans arrive as late as they would on our test computer, the advantage shrank to about \NqfAllSCd{} catches in a hundred; with longer delays it disappeared. In strong wind, S did worse than the classical method. The answer holds for our model of the booster and the tower, and it comes with clear warnings, listed below. This chapter states the answer and what we think a reader should take away from each part of the thesis.
+\end{plainbox}
+
+% ----------------------------------------------------------------------------
+\section{Answer to the research question}
+\label{sec:25:answer}
+
+\paragraph{The question} (Chapter~\ref{ch:01}). Under realistic uncertainty in wind, engine thrust and navigation, how does 6-DoF successive-convexification guidance that enforces a geometry-derived catch envelope compare with a tuned classical baseline and with a 3-DoF convex MPC aiming at a position-and-velocity box?
+
+\paragraph{The answer} (Chapter~\ref{ch:19}). On 1000 paired, pre-registered test flights of a simulated Super Heavy-class booster \tagM:
+\begin{itemize}
+  \item the 6-DoF law S caught \NqpS\,\% of flights, the classical law C \NqpC\,\% and the 3-DoF box MPC B \NqpB\,\%;
+  \item S beat C by \NqdSC{} percentage points (97.5\,\% interval \NqdSClo{} to \NqdSChi) while using less propellant (median ratio \Nqratio): hypothesis \textbf{H1 is \NqHone};
+  \item S beat B by \NqdSB{} points (\NqdSBlo{} to \NqdSBhi): hypothesis \textbf{H2 is \NqHtwo};
+  \item almost every miss, for every law, was a safe abort: the arms closed on a booster that was not truly inside the envelope in at most \NqfalseC{} of 1000 flights.
+\end{itemize}
+
+\paragraph{Why S wins.} The failure analysis points to one mechanism, which we read from failure counts rather than isolate in a separate test \tagA. The hardest limit of the catch is the position of the catch pins along the arms \emph{including how far they move while the arms close}. Because the pins sit about \SI{40}{m} above the centre of mass, a small pitch rate moves them as much as a sideways speed does (Chapter~\ref{ch:17}). A law that plans only the centre of mass, as C and B do, cannot see this; a law that plans and commands the attitude, as S does, can. S's remaining misses are mostly about vertical timing, not about rate. Its propellant advantage, on the other hand, is mostly an effect of fewer aborted flights: on flights that both S and C caught, they used about the same propellant (Chapter~\ref{ch:19}).
+
+\paragraph{The condition attached to the answer.} An exploratory test, added after the main result and not pre-registered, delayed each new plan by roughly the time it took to compute on our cloud machine (Chapter~\ref{ch:19}). With a \SI{0.2}{s} delay S's advantage over C on 200 seeds fell to \NqxdSCfast{} points (\NqxdSCfastlo{} to \NqxdSCfasthi); with \SI{0.6}{s} it was gone (\NqxdSC{} points, \NqxdSClo{} to \NqxdSChi). B was unaffected. A second exploratory test measured S's real in-flight re-plan time on a quiet machine (about \SI{\NqfdevSelMed}{ms} median, \SI{\NqfdevSelP}{ms} at the 99th percentile) and delayed its plans by \SI{0.15}{s}: on all 1000 test seeds S still led C by \NqfAllSCd{} points (\NqfAllSCdlo{} to \NqfAllSCdhi), clearly above zero but below the 10 points that H1 required. Doing fewer iterations made S four times faster but cost catches (\NqfOneNowdSC{} points over C with no delay). The pre-registered secondary conditions add two more conditions: S's lead is large in light wind but gone at a steady \SI{10}{m/s} and reversed at \SI{15}{m/s} (\NqsecWindFifteenS\,\% against \NqsecWindFifteenC\,\% for C), where its solver fails far more often (making the planner's limits soft removed most failures but not the problem; a frozen final plan is the more likely cause); and a slower arm closing (\SI{5}{s}) drops S below C. So the answer is conditional: \emph{a 6-DoF law that plans the attitude catches the booster markedly more often, provided it can re-plan within a small fraction of a second, in light to moderate wind, with arms that close quickly.} Making it that fast without cutting its iterations (for example with a code-generated solver, Chapter~\ref{ch:20}) is therefore not an implementation detail but part of the method.
+
+\paragraph{How far the answer reaches.} The answer is about guidance \emph{methods} in a model, not about SpaceX's booster or software. It holds for the assumed vehicle and envelope (Appendix~\ref{app:B}, Chapter~\ref{ch:17}) and for a simulator that applies each plan with no computation delay, which favours S (Chapters~\ref{ch:19} and~\ref{ch:20}). It does not show that a classical law cannot be built to control the pitch rate at the catch; it shows that the classical law we built, with the same tuning budget, did not. And it does not say that S is ready to fly: its solve times on a cloud computer already exceed its re-plan period now and then, and an embedded processor would be slower.
+
+\section{What a reader should remember from each part}
+\label{sec:25:parts}
+
+\paragraph{Part I, How a Rocket Works.} A rocket is mostly propellant, and every recovery method costs payload (Chapters~\ref{ch:physics} and~\ref{ch:07}). Returning a booster is a sequence of burns and an unpowered fall, ending in a short, precise landing burn (Chapter~\ref{ch:08}). Reuse matters because launch rate matters: a Starship going to the Moon or Mars needs several tanker flights to refill it in orbit (Chapter~\ref{ch:06}).
+
+\paragraph{Part II, Guidance, Navigation, Control and Flight Software.} A booster can only be steered as well as it knows where it is, so navigation comes first (Chapter~\ref{ch:11}). Convex optimisation turns landing guidance into problems with reliable solvers, and the small problems of Chapter~\ref{ch:13} solve in milliseconds; the larger 6-DoF problem of Part~III is much slower and sometimes fails, which matters (Chapters~\ref{ch:12}, \ref{ch:13} and~\ref{ch:19}). Flight software must meet deadlines on every cycle, and an optimiser's variable run time must be planned for (Chapter~\ref{ch:15}).
+
+\paragraph{Part III, Contribution.} Writing the catch as an envelope derived from the geometry, with a reason for every limit, showed that attitude rate and position are coupled through the long lever arm to the pins (Chapter~\ref{ch:17}). Building the three laws taught us that re-planning can destabilise a loop, that a fuel-only objective lets an optimiser wander, and that a 6-DoF plan must command attitude (Chapter~\ref{ch:18}). A pre-registered, paired comparison gave a clear answer with honest uncertainty (Chapter~\ref{ch:19}), and the core of the classical law C runs in well under a microsecond per cycle at the median in C++ (Chapter~\ref{ch:20}).
+
+\paragraph{Part IV, Beyond Recovery.} Moving mass from the vehicle to the ground pays more on the upper stage than on the booster (Chapter~\ref{ch:21}). Rocket transport between cities is fast but brakes far too hard on a ballistic path (Chapter~\ref{ch:22}). Many engines help only if one engine's failure cannot spread, and a short flight record proves little about reliability (Chapter~\ref{ch:23}).
+
+\paragraph{The method.} Every number the thesis computes is written into the text by code that anyone can run, and every factual claim carries a label saying where it comes from (Appendix~\ref{app:H}). The research question and the rules for answering it were fixed before the answer was known. If a future reader has better data on the vehicle, the tower or the catch, the campaign can be rerun unchanged with that data. That, more than any single number, is what we hope this thesis leaves behind.

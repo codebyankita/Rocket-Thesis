@@ -1,0 +1,28 @@
+% Figure 10.1: inertial Up-East-North landing frame and body frame of a tilted booster.
+\begin{tikzpicture}[>=Stealth, font=\small]
+  % ground
+  \draw[thick, gray] (-1.0,0) -- (8.6,0);
+  % Inertial frame at the landing site
+  \coordinate (O) at (0,0);
+  \draw[->, thick] (O) -- (0,2.2) node[above] {$\mathbf{e}_1$ (Up)};
+  \draw[->, thick] (O) -- (2.2,0) node[below] {$\mathbf{e}_2$ (East)};
+  \draw[->, thick] (O) -- (-0.9,-0.7) node[below left] {$\mathbf{e}_3$ (North)};
+  \node[below, font=\footnotesize, align=center] at (3.2,-0.4) {inertial frame $\mathcal{F}_I$, origin: landing site};
+  % Booster tilted by 35 deg from vertical
+  \begin{scope}[shift={(5.6,2.4)}, rotate=-35]
+    \draw[thick, fill=gray!12] (-0.3,-2.2) rectangle (0.3,2.0);
+    \draw[thick, fill=gray!12] (-0.3,2.0) -- (0,2.6) -- (0.3,2.0);
+    \fill (0,0) circle (0.07);
+    \draw[->, very thick, blue!70!black] (0,0) -- (0,3.3) node[above] {$\mathbf{b}_x$};
+    \draw[->, very thick, blue!70!black] (0,0) -- (1.6,0) node[right] {$\mathbf{b}_z$};
+    \draw[->, very thick, blue!70!black] (0,0) -- (-0.8,-0.6) node[below left] {$\mathbf{b}_y$};
+    \draw[thick, red!70!black, fill=red!15] (-0.22,-2.2) -- (0.22,-2.2) -- (0.32,-2.6) -- (-0.32,-2.6) -- cycle;
+    \node[right, font=\footnotesize] at (0.35,-2.4) {engine, at $\mathbf{r}_{T}$};
+  \end{scope}
+  \node[font=\footnotesize, align=left, anchor=west] at (8.0,2.6) {body frame $\mathcal{F}_B$\\origin: centre of mass};
+  % position vector
+  \draw[->, dashed] (O) -- (5.55,2.38) node[midway, above left] {$\mathbf{r}_I$};
+  \draw[dashed, gray] (5.6,2.4) -- (5.6,4.6);
+  \draw (5.6,3.5) arc (90:55:1.1);
+  \node[font=\footnotesize, left] at (5.55,3.9) {tilt};
+\end{tikzpicture}

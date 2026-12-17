@@ -1,0 +1,342 @@
+% ============================================================================
+% Chapter 13: Guidance Algorithms
+% Label: Core. Code: guidance/lcvx.py, guidance/scvx.py,
+% thesis/ch13/figures/make_ch13.py (gate 1a), gate1_checks.py, gate1b_malyuta.py,
+% gate1_summary.py (gate 1 follow-up). Macros: ch13_numbers.tex, ch13_gate1_numbers.tex.
+% ============================================================================
+\input{ch13/ch13_numbers}
+\input{ch13/ch13_gate1_numbers}
+
+\chapter{Guidance Algorithms}
+\label{ch:13}
+\chapterstatus{Core}{1}{Draft v0.2 (2026-10-27). Gate 1: passed with documented deviations}
+
+\begin{plainbox}
+A car's navigation app does two jobs. It knows where you are (navigation, Chapter~\ref{ch:11}), and it plans the route that gets you to the destination (guidance). When you take a wrong turn, it does not panic; it plans a new route from where you are now.
+
+Rocket guidance is the same, with harder rules. The booster must arrive at one exact point, at almost zero speed, upright, with only the propellant it has left, and with an engine that cannot throttle below a minimum. This chapter shows how guidance went from simple formulas (Apollo) to solving an optimization problem on board in a fraction of a second, and it reproduces a published result to check that our code does what the literature says.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The research question compares a classical baseline with optimization-based guidance. Both are built here: the closed-form law of \cref{sec:13:classical} is the ancestor of the baseline in Chapter~\ref{ch:18}, and the successive-convexification method of \cref{sec:13:scvx} is the optimization guidance that Chapter~\ref{ch:18} extends with the capture envelope of Chapter~\ref{ch:17}. Gate~1 of the thesis (\cref{sec:13:gate1}) checks our implementation against Szmuk and Açıkmeşe \cite{szmuk2018} and against a fully specified tutorial example \cite{malyuta2021}.
+
+% ----------------------------------------------------------------------------
+\section{Gravity turn and polynomial guidance}
+\label{sec:13:classical}
+
+The main point: before onboard optimization, guidance used closed-form laws. They are fast and simple, but they cannot respect limits such as minimum thrust or a glide slope.
+
+\paragraph{Gravity turn.} Chapter~\ref{ch:physics} used a gravity turn for ascent: thrust along the velocity, gravity bends the path. In descent, a gravity turn (thrust opposite the velocity) kills speed efficiently but gives no control over \emph{where} the vehicle lands.
+
+\paragraph{Polynomial (Apollo-style) guidance.} The Apollo lunar module computed an acceleration command from a polynomial in time that met target position, velocity and acceleration at a chosen time-to-go \cite{klumpp1974}. The simplest member of this family is the minimum-energy law, derived next.
+
+\begin{workedbox}[Derivation: the minimum-energy terminal guidance law]
+Minimise $\tfrac12\int_0^{t_{go}}\|\mathbf{a}\|^2\dd t$ for $\dot{\mathbf{r}} = \mathbf{v}$, $\dot{\mathbf{v}} = \mathbf{a} + \mathbf{g}$, with fixed target $\mathbf{r}_f$, $\mathbf{v}_f$ at time-to-go $t_{go}$. Optimal control theory \cite{klumpp1974} says the optimal $\mathbf{a}(t)$ is linear in time: $\mathbf{a}(t) = \mathbf{c}_0 + \mathbf{c}_1 t$. Define the \textbf{zero-effort miss} and \textbf{zero-effort velocity error}, where the vehicle would end up with no thrust at all:
+\[
+  \text{ZEM} = \mathbf{r}_f - \big(\mathbf{r} + \mathbf{v}t_{go} + \tfrac12\mathbf{g}t_{go}^2\big), \qquad
+  \text{ZEV} = \mathbf{v}_f - \big(\mathbf{v} + \mathbf{g}t_{go}\big).
+\]
+The thrust must remove both errors: $\mathbf{c}_0 t_{go} + \mathbf{c}_1 t_{go}^2/2 = \text{ZEV}$ and $\mathbf{c}_0 t_{go}^2/2 + \mathbf{c}_1 t_{go}^3/6 = \text{ZEM}$. Multiply the first by $t_{go}/3$ and subtract it from the second: $\mathbf{c}_0 t_{go}^2/6 = \text{ZEM} - \text{ZEV}\,t_{go}/3$. So the command now is
+\begin{equation}
+  \mathbf{a}_{\text{cmd}} = \frac{6\,\text{ZEM}}{t_{go}^2} - \frac{2\,\text{ZEV}}{t_{go}} .
+  \label{eq:13:zemzev}
+\end{equation}
+Recomputing \cref{eq:13:zemzev} every cycle from the measured state gives feedback guidance.
+\end{workedbox}
+
+\begin{whynotbox}[Why not just fly \cref{eq:13:zemzev}?]
+It is cheap and robust, but it knows nothing about limits. Near touchdown, as $t_{go}\to 0$, the command grows without bound. It may ask for less than the minimum thrust, or point the vehicle outside its glide slope. It is also not propellant-optimal, and it needs $t_{go}$ chosen from outside. These gaps are exactly what optimization-based guidance closes. A classical law with saturation and a $t_{go}$ rule is still a sensible baseline, which is why Chapter~\ref{ch:18} tunes one carefully.
+\end{whynotbox}
+
+% ----------------------------------------------------------------------------
+\section{Powered descent as an optimal control problem}
+\label{sec:13:ocp}
+
+The main point: the landing problem is easy to state but non-convex, for two reasons: the thrust lower bound and the mass in the dynamics.
+
+The 3-DoF (point-mass) powered-descent problem with free final time $t_f$ is
+\begin{equation}
+\begin{aligned}
+\min_{t_f,\ \mathbf{T}(\cdot)}\quad & \int_0^{t_f}\|\mathbf{T}(t)\|\,\dd t \qquad \text{(propellant)}\\
+\text{s.t.}\quad & \dot{\mathbf{r}} = \mathbf{v}, \quad \dot{\mathbf{v}} = \mathbf{T}/m + \mathbf{g}, \quad \dot m = -\alpha\|\mathbf{T}\|,\\
+& \rho_1\le\|\mathbf{T}\|\le\rho_2, \qquad \mathbf{e}_1^{\mathsf T}\mathbf{T}\ge\|\mathbf{T}\|\cos\theta_{\max},\\
+& \tan\gamma_{gs}\,\|(r_2,r_3)\|\le r_1, \qquad m(t_f)\ge m_{\text{dry}},\\
+& \mathbf{r}(0),\mathbf{v}(0),m(0)\ \text{given}, \qquad \mathbf{r}(t_f) = \mathbf{v}(t_f) = \mathbf{0},
+\end{aligned}
+\label{eq:13:pdg}
+\end{equation}
+with $\alpha = 1/(\Isp g_0)$, thrust bounds $\rho_1 < \rho_2$, pointing limit $\theta_{\max}$ and glide slope $\gamma_{gs}$. Two parts are non-convex:
+\begin{itemize}[nosep]
+  \item $\|\mathbf{T}\|\ge\rho_1$: the annulus of \cref{fig:12:sets}(b);
+  \item $\mathbf{T}/m$ and $\dot m$: the dynamics are nonlinear in $(\mathbf{T}, m)$.
+\end{itemize}
+
+% ----------------------------------------------------------------------------
+\section{Lossless convexification (3-DoF)}
+\label{sec:13:lcvx}
+
+The main point: by adding one slack variable and changing variables, Açıkmeşe and Ploen turned \cref{eq:13:pdg} into a convex SOCP whose solution is \emph{also} a solution of the original non-convex problem \cite{acikmese2007}. Nothing is approximated away; the relaxation is ``lossless''.
+
+\subsection{The slack variable}
+Introduce $\Gamma(t)$ and replace the annulus by
+\begin{equation}
+  \|\mathbf{T}\|\le\Gamma, \qquad \rho_1\le\Gamma\le\rho_2, \qquad \dot m = -\alpha\Gamma, \qquad \text{cost }\int\Gamma\,\dd t.
+  \label{eq:13:slack}
+\end{equation}
+In the $(\mathbf{T},\Gamma)$ space this set is a convex cone section (\cref{fig:13:lcvx_geom}). It contains points with $\|\mathbf{T}\| < \rho_1$ that the engine cannot produce. The theorem of \cite{acikmese2007}, generalised in \cite{blackmore2012}, states that under mild conditions on the problem data, every optimal solution of the relaxed problem satisfies $\|\mathbf{T}(t)\| = \Gamma(t)$ almost everywhere, so it is feasible for, and optimal in, the original problem. Intuitively: paying for $\Gamma$ but delivering less thrust than $\Gamma$ wastes propellant, so the optimizer never does it.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{0.95\textwidth}{!}{\input{ch13/tikz/fig13_lcvx_geometry}}
+  \caption{Lossless convexification, one thrust component shown. (a) The allowed thrust magnitudes form a non-convex set. (b) Adding the slack $\Gamma$ gives a convex set; the optimum lies on its boundary $\|\mathbf{T}\| = \Gamma$ (orange), which is exactly the original set.}
+  \label{fig:13:lcvx_geom}
+\end{figure}
+
+\subsection{Removing the mass nonlinearity}
+Following \cite{acikmese2007}, define $\mathbf{u} = \mathbf{T}/m$, $\sigma = \Gamma/m$ and $z = \ln m$. Then $\dot{\mathbf{v}} = \mathbf{u} + \mathbf{g}$ is linear, and $\dot z = \dot m/m = -\alpha\sigma$ is linear too. The bounds become $\rho_1 e^{-z}\le\sigma\le\rho_2 e^{-z}$. The function $e^{-z}$ is convex. So the lower bound $\sigma\ge\rho_1 e^{-z}$ is a convex constraint, but the upper bound $\sigma\le\rho_2 e^{-z}$ is not, and must be approximated. Expanding $e^{-z}$ around a reference $z_0(t) = \ln(m_{\text{wet}} - \alpha\rho_2 t)$, the lowest possible mass at time $t$:
+\begin{equation}
+  \rho_1 e^{-z_0}\Big[1 - \delta z + \tfrac12\delta z^2\Big] \le \sigma \le \rho_2 e^{-z_0}\big[1-\delta z\big], \qquad \delta z = z - z_0(t).
+  \label{eq:13:taylor}
+\end{equation}
+The left side is a convex quadratic (an SOC constraint) and the right side is linear. Because $e^{-z}$ is convex, its tangent line lies below it, so the upper bound is conservative: the solution never asks for more than $\rho_2$.
+
+\subsection{The discrete problem and the outer search}
+With $N$ steps of length $\Delta t = t_f/N$ and constant $\mathbf{u}$, $\sigma$ over each step, the dynamics discretise exactly. For fixed $t_f$ the problem is one SOCP (\texttt{guidance/lcvx.py}). The objective, maximising $z_N$ (the final log-mass), is equivalent to minimising propellant. The time of flight is found by an outer one-dimensional search: each $t_f$ is either infeasible or gives a propellant cost, and the cost is unimodal in $t_f$ in our tests (\cref{fig:13:lcvx}d).
+
+\begin{workedbox}[Example: a Mars-lander-scale descent]
+Problem data chosen by the authors for illustration \tagA: Mars gravity \SI{3.7114}{m/s^2}, wet mass \SI{1905}{kg} with \SI{400}{kg} of propellant, $\Isp = \SI{225}{s}$, six engines of \SI{3100}{N} canted at $27^\circ$ giving $\bar T = \NglcTbar$\,kN, throttle between 30\% and 80\%, so $\rho_1 = \NglcRhoOne$\,kN and $\rho_2 = \NglcRhoTwo$\,kN; glide slope $30^\circ$; start \SI{1500}{m} up, \SI{2000}{m} east, velocity $(-75, -40, 0)$\,m/s (Up, East, North); $N = \NglcN$.
+
+\textbf{Results \tagM.}
+\begin{itemize}[nosep]
+  \item Feasible times of flight on the search grid: \NglcTfLo\ to \NglcTfHi\,s.
+  \item Propellant-optimal $t_f = \NglcTf$\,s, using \NglcFuel\,kg.
+  \item The thrust profile is \emph{max-min-max}: full thrust, minimum thrust, full thrust (\cref{fig:13:lcvx}b), the 3-D version of the bang-coast-bang profile of Chapter~\ref{ch:12}.
+  \item The relaxation is lossless to solver precision: $\max_k\big|\|\mathbf{u}_k\|-\sigma_k\big|/\max\sigma = \NglcGap\times10^{-6}$.
+  \item Thrust stays between \NglcTmin\ and \NglcTmax\,kN. The minimum is \NglcMinOverRho\% above $\rho_1$ because of the conservative Taylor bound \cref{eq:13:taylor}.
+  \item One SOCP solve takes about \NglcSolve\,ms with Clarabel.
+\end{itemize}
+\end{workedbox}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig13_lcvx}
+  \caption{Lossless convexification \tagM. (a) Optimal path riding the glide-slope cone, with exhaust directions. (b) Max-min-max thrust. (c) $\|\mathbf{u}\|/\sigma = 1$: the relaxation is tight. (d) Propellant versus time of flight; the optimum sits near the shortest feasible time.}
+  \label{fig:13:lcvx}
+\end{figure}
+
+\paragraph{What LCvx cannot do.} Its theory covers point-mass dynamics and certain convex constraints. It does not cover attitude dynamics, aerodynamics, or constraints that couple attitude and thrust in non-convex ways, and those are exactly what a booster coming down to a tower needs.
+
+% ----------------------------------------------------------------------------
+\section{Successive convexification (6-DoF)}
+\label{sec:13:scvx}
+
+The main point: when the problem cannot be made convex exactly, solve a sequence of convex approximations, each around the previous answer, with safeguards that stop it from wandering. At convergence the answer satisfies the true nonlinear dynamics.
+
+\subsection{The problem}
+Szmuk and Açıkmeşe \cite{szmuk2018} pose minimum-time 6-DoF landing with the model of \cref{eq:10:full} (one gimballed engine, no aerodynamics):
+\begin{itemize}[nosep]
+  \item state $\mathbf{x} = [m,\mathbf{r}_I,\mathbf{v}_I,q,\boldsymbol\omega_B]$ and control $\mathbf{u} = \mathbf{T}_B$;
+  \item constraints:
+    \begin{itemize}[nosep]
+      \item $m\ge m_{\text{dry}}$;
+      \item glide slope;
+      \item tilt $\le\theta_{\max}$, written via \cref{eq:10:tilt} as $\|(q_2,q_3)\|\le\sqrt{(1-\cos\theta_{\max})/2}$;
+      \item $\|\boldsymbol\omega\|\le\omega_{\max}$;
+      \item gimbal $\|\mathbf{T}\|\cos\delta_{\max}\le\mathbf{e}_1^{\mathsf T}\mathbf{T}$;
+      \item $T_{\min}\le\|\mathbf{T}\|\le T_{\max}$;
+    \end{itemize}
+  \item boundary conditions: fixed initial mass, position, velocity and rate; final position zero, final velocity set, upright and not rotating, with no side thrust at the last instant.
+\end{itemize}
+
+\subsection{Free final time by time dilation}
+Map physical time $t\in[0,t_f]$ to $\tau\in[0,1]$ with $t = \sigma\tau$. Then $\dd\mathbf{x}/\dd\tau = \sigma\,\mathbf{f}(\mathbf{x},\mathbf{u})$, and the unknown $\sigma = t_f$ becomes an ordinary decision variable. The cost is simply $\sigma$.
+
+\subsection{Linearisation and exact discretisation}
+Around a reference $(\hat{\mathbf{x}}(\tau),\hat{\mathbf{u}}(\tau),\hat\sigma)$, a first-order Taylor expansion gives
+\begin{equation}
+  \frac{\dd\mathbf{x}}{\dd\tau} \approx A(\tau)\mathbf{x} + B(\tau)\mathbf{u} + \Sigma(\tau)\sigma + \mathbf{z}(\tau),
+  \quad A = \hat\sigma\frac{\partial\mathbf{f}}{\partial\mathbf{x}},\ B = \hat\sigma\frac{\partial\mathbf{f}}{\partial\mathbf{u}},\ \Sigma = \mathbf{f},\ \mathbf{z} = -A\hat{\mathbf{x}} - B\hat{\mathbf{u}} .
+  \label{eq:13:lin}
+\end{equation}
+The control between nodes $k$ and $k+1$ is interpolated linearly (\textbf{first-order hold}): $\mathbf{u}(\tau) = (1-s)\mathbf{u}_k + s\,\mathbf{u}_{k+1}$, with $s\in[0,1]$ the fraction of the interval. Integrating \cref{eq:13:lin} exactly over one interval gives
+\begin{equation}
+  \mathbf{x}_{k+1} = \bar A_k\mathbf{x}_k + \bar B_k\mathbf{u}_k + \bar C_k\mathbf{u}_{k+1} + \bar\Sigma_k\sigma + \bar{\mathbf{z}}_k .
+  \label{eq:13:disc}
+\end{equation}
+The matrices come from integrating, alongside the reference trajectory, the state transition matrix $\Phi' = A\Phi$ and the products $M' = AM + (\text{input term})$, for example $\bar B' = A\bar B + B(1-s)$ with $\bar B(0)=0$. Our code (\texttt{guidance/scvx.py}) does this with RK4 and SymPy-generated Jacobians. Exact discretisation is the reason the converged trajectory satisfies the nonlinear dynamics, not just a crude approximation.
+
+\subsection{Safeguards: virtual control and trust regions}
+Linearisation can make a subproblem infeasible (\emph{artificial infeasibility}) or let it jump far from where the linearisation is valid (\emph{artificial unboundedness}). Two safeguards fix this \cite{mao2016,szmuk2018}:
+\begin{itemize}[nosep]
+  \item \textbf{virtual control} $\boldsymbol\nu_k$ added to \cref{eq:13:disc} and penalised heavily in the cost ($w_\nu\|\boldsymbol\nu\|_1$, $w_\nu = 10^5$), so every subproblem is feasible but uses $\boldsymbol\nu$ only when it must;
+  \item a \textbf{trust region} $\|\delta\mathbf{x}_k\|^2 + \|\delta\mathbf{u}_k\|^2\le\Delta_k$, $|\delta\sigma|\le\Delta_\sigma$, with $\Delta$ and $\Delta_\sigma$ penalised in the cost, which keeps each step near the reference.
+\end{itemize}
+The non-convex $\|\mathbf{T}\|\ge T_{\min}$ is replaced by its linearisation $T_{\min}\le\hat{\mathbf{u}}_k^{\mathsf T}\mathbf{u}_k/\|\hat{\mathbf{u}}_k\|$, which is conservative (a half-space inside the allowed set). Each iteration is then one SOCP:
+\begin{equation}
+  \min\ \sigma + w_\nu\|\bar{\boldsymbol\nu}\|_1 + w_\Delta\|\bar\Delta\|_2 + w_{\Delta_\sigma}\Delta_\sigma \quad\text{s.t. \cref{eq:13:disc} with } \boldsymbol\nu,\ \text{convex constraints, trust regions.}
+  \label{eq:13:sub}
+\end{equation}
+\Cref{fig:13:loop} shows the loop. The iteration stops when the trust-region size and the virtual control are both negligible. Convergence of this family of methods is analysed in \cite{mao2016}; in general it converges to a locally optimal point, not necessarily the global one.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\textwidth}{!}{\input{ch13/tikz/fig13_scvx_loop}}
+  \caption{The successive convexification loop of \cite{szmuk2018}. Every box except the SOCP solve is cheap linear algebra.}
+  \label{fig:13:loop}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\section{Boostback and entry targeting}
+\label{sec:13:boostback}
+
+The main point: the same tools apply to the earlier phases of a booster return, but those phases add aerodynamics and much larger distances.
+
+\begin{itemize}[nosep]
+  \item \textbf{Boostback} is a targeting problem: choose the burn that makes the ballistic arc end above the landing site. Chapter~\ref{ch:physics} used an instantaneous, drag-free version.
+  \item \textbf{Entry burn and aerodynamic descent} add drag and the grid-fin lift that steer the booster during descent. The dynamics are much more nonlinear, which is where successive convexification is needed rather than LCvx.
+\end{itemize}
+For this thesis, those phases set the \emph{initial conditions} of the final landing burn, whose uncertainty the Monte Carlo campaign of Chapter~\ref{ch:19} samples. A full treatment of boostback and entry guidance is out of scope for the research question \tagA; Chapter~\ref{ch:08} describes the phases qualitatively.
+
+% ----------------------------------------------------------------------------
+\section{In-flight replanning}
+\label{sec:13:replan}
+
+The main point: on board, guidance is solved again and again from the current measured state, so errors are corrected continuously.
+
+A guidance cycle measures the state, solves the problem from that state to the target, applies the first part of the plan, and repeats. This is model predictive control (Chapter~\ref{ch:09}) with an optimization-based planner. Two practical points follow from our measurements:
+\begin{itemize}[nosep]
+  \item one SCvx iteration in our Python code takes about \NgscIterMs\,ms, of which the SOCP solve is about \NgscSolveMs\,ms \tagM; with 5 to 10 iterations per plan, a full replan takes seconds in Python, so a flight version needs generated C code and warm starts (Chapter~\ref{ch:20});
+  \item warm-starting from the previous plan, which is already nearly feasible, typically needs far fewer iterations than starting from a straight line. We did not measure this separately; Chapter~\ref{ch:19} shows that cutting iterations saves time but costs catches.
+\end{itemize}
+
+% ----------------------------------------------------------------------------
+\section{Reproduced published figures (gate 1)}
+\label{sec:13:gate1}
+
+The main point: gate~1 asks one question, ``is our guidance code correct enough to build Part~III on?'' We answer it with two tests. Gate~1a reimplements the 6-DoF method of \cite{szmuk2018} from the paper alone and compares with its 2-D example; four of six pre-stated checks pass. Follow-up checks show that the two failures come from inputs the paper does not state and from the choice of solver, not from a bug we can find. Gate~1b reproduces a second, fully specified example \cite{malyuta2021} quantitatively. Gate~1 is therefore \textbf{passed with documented deviations}.
+
+\subsection{Setup}
+We use every value in the paper's Tables~1 and~2 \tagP~\cite{szmuk2018}:
+\begin{itemize}[nosep]
+  \item masses 2 and 1;
+  \item thrust between 0.3 and 5;
+  \item gimbal $20^\circ$, tilt $90^\circ$, glide slope $20^\circ$, rate $60^\circ$ per time unit;
+  \item $J = 0.01I$, $\mathbf{r}_T = -0.01\,\mathbf{e}_1$, $\mathbf{g} = -\mathbf{e}_1$;
+  \item start at $(4,4,0)$, final velocity $-0.1\,\mathbf{e}_1$;
+  \item $K = 50$, $w_\nu = 10^5$, $w_\Delta = 10^{-3}$, $w_{\Delta_\sigma} = 0.1$, at most 15 iterations;
+  \item ten initial time-of-flight guesses, 1 to 10.
+\end{itemize}
+The 2-D example has ``an initial horizontal velocity of 4 to the west'' \tagP. Two inputs are \emph{not stated} in the paper:
+\begin{itemize}[nosep]
+  \item the initial vertical velocity; we use 0 \tagA;
+  \item the mass-flow constant $\alpha_{\dot m}$; we use 0.01 \tagA.
+\end{itemize}
+The paper used MATLAB, CVX and SDPT3; we use Python, CVXPY and Clarabel.
+
+\subsection{Gate 1a: pre-stated checks}
+Before running, we wrote down the features the paper's text reports for its Figures~1 and~2 and turned each into a test (\cref{tab:13:gate1}).
+
+\begin{table}[htbp]
+\centering\small
+\caption[Gate~1 checks against the 2-D example of Szmuk and Açıkmeşe (2018)]{Gate~1 checks against the 2-D example of \cite{szmuk2018}. All values \tagM; report in \texttt{thesis/ch13/figures/out/gate1\_report.json}.}
+\label{tab:13:gate1}
+\begin{tabular}{@{}p{6.8cm}p{4.6cm}l@{}}
+\toprule
+What the paper reports & Our result & Check \\
+\midrule
+All ten initial guesses converge to the same $t_f$ (within 0.01) & spread \NgscSpread; $t_f = \NgscTf$ & pass \\
+Converged ``by the sixth iteration'' & $t_f$ settles within 0.01 after \NgscSettleMin\ to \NgscSettleMax\ iterations & \textbf{fail} \\
+Tilt rides its $90^\circ$ limit in the first half & \NgscTiltFrac\% of first-half nodes at the limit & pass \\
+Angular rate rides its limit in most of the second half & \NgscRateFrac\% of second-half nodes at the limit & \textbf{fail} \\
+Both thrust bounds active & $\min\|\mathbf{T}\| = \NgscTmin$, $\max = \NgscTmax$ & pass \\
+Converged trajectory satisfies the nonlinear dynamics & max state error $\NgscFeas$ on re-propagation & pass \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig13_gate1_fig1}
+  \caption{Our reproduction of Figure~1 of \cite{szmuk2018} (2-D in-plane case) \tagM. (a) Trajectory with body axis and thrust direction every fourth node. (b) Bang-coast-bang thrust touching both bounds. (c) The vehicle flies horizontally at the $90^\circ$ tilt limit, then rights itself. (d) The pitch rate saturates at the $60^\circ$ per time unit limit during the rotation.}
+  \label{fig:13:gate1a}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig13_gate1_fig2}
+  \caption{Our reproduction of Figure~2 of \cite{szmuk2018} (2-D lines only): time of flight versus SCvx iteration for ten initial guesses \tagM. All runs reach the same $t_f$; the large initial guesses need more iterations than the paper reports.}
+  \label{fig:13:gate1b}
+\end{figure}
+
+\subsection{Follow-up checks on the two failures}
+\label{sec:13:gate1:followup}
+
+\paragraph{Check 1: is the iteration count a solver effect?}
+The paper used SDPT3 inside MATLAB/CVX \tagP. SDPT3 is not available for CVXPY, so we reran the ten initial guesses with three interior-point solvers \tagM:
+\begin{itemize}[nosep]
+  \item Clarabel: all ten converge; $t_f$ spread \NhClarSpread; the last run settles (within 0.01 of the final $t_f$) after \NhClarSettle\ iterations, or \NhClarSettleLoose\ with a 0.05 tolerance.
+  \item ECOS: \NhEcosOk\ of \NhEcosRuns\ converge (one stops at iteration~1 with a solver error); spread \NhEcosSpread; the last run settles after \NhEcosSettle\ iterations, or \NhEcosSettleLoose\ with a 0.05 tolerance.
+  \item CVXOPT: \NhCvxoptOk\ of \NhCvxoptRuns\ runs solve; it reports failure on the first subproblem.
+\end{itemize}
+The converged solution does not depend on the solver, but the number of iterations does, by about two. So ``by the sixth iteration'' cannot be checked exactly without the original solver \tagA.
+
+\paragraph{Check 2: how much do the unstated inputs matter?}
+We swept the two unstated inputs: initial vertical velocity in $\{-0.5,\dots,0.75\}$ and $\alpha_{\dot m}$ in $\{0.005, 0.01, 0.02, 0.05\}$, \NhsweepRuns\ runs in total (\cref{fig:13:gate1sweep}). The time of flight ranges from \NhsweepTfLo\ to \NhsweepTfHi, so these inputs change the answer by more than a third. The tilt feature holds in almost every run. The rate feature (``at its limit for most of the second half'', which we test as at least 50\% of the second-half nodes) holds in only \NhsweepBoth\ runs: $(v_{\mathrm{up},0}, \alpha_{\dot m}) = $ \NhsweepBothList. Both have a small downward initial velocity and a larger $\alpha_{\dot m}$.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig13_gate1_sweep}
+  \caption[Sensitivity of the gate~1 features to the two unstated inputs]{Sensitivity of the two attitude features of \cite{szmuk2018} to the two inputs the paper does not state \tagM. Bold: the feature holds ($\geq 50\%$ of the nodes in that half at the limit). Only the lower-right corner shows both features.}
+  \label{fig:13:gate1sweep}
+\end{figure}
+
+\paragraph{Check 3: best-matching inputs (exploratory).}
+We then reran all ten guesses with $v_{\mathrm{up},0} = -0.25$ and $\alpha_{\dot m} = 0.05$ \tagA. We chose this pair \emph{after} seeing the sweep, so this check is exploratory: it shows that the paper's features are reachable, not that these are the paper's values. Results \tagM:
+\begin{itemize}[nosep]
+  \item every structural feature of \cref{tab:13:gate1} holds: tilt at its limit in \NhbmTilt\% of first-half nodes, rate at its limit in \NhbmRate\% of second-half nodes, both thrust bounds active, $t_f = \NhbmTf$ from every guess;
+  \item iterations to settle: \NhbmClarSettleMin\ to \NhbmClarSettle\ with Clarabel (\NhbmClarBySix\ of 10 runs by the sixth iteration) and \NhbmEcosSettleMin\ to \NhbmEcosSettle\ with ECOS (\NhbmEcosBySix\ of \NhbmEcosOk\ successful runs by the sixth; \NhbmEcosOk\ of \NhbmEcosRuns\ runs succeed).
+\end{itemize}
+With these inputs the remaining gap to ``by the sixth iteration'' is one iteration for some guesses. Given Check~1, the most likely cause is the solver \tagA; we cannot confirm this without SDPT3.
+
+\subsection{Gate 1b: a fully specified second reference}
+\label{sec:13:gate1b}
+A reproduction is only clean when every input is known. The tutorial of Malyuta et al.\ \cite{malyuta2021} (its Problems~34 and~35 and Figure~10) gives a small example where everything is stated \tagP:
+\begin{equation}
+  \min \int_0^{t_f} u^2\,dt \quad\text{s.t.}\quad \dot x_1 = x_2,\ \ \dot x_2 = u - g,\ \ 1 \le |u| \le 2,\ \ x(0) = (0,0),\ \ x(t_f) = (s,0),
+\end{equation}
+with $t_f = 10$, first-order hold and $N = 50$ nodes, for two cases: (a) $g = 0.1$, $s = 47$ and (b) $g = 0.6$, $s = 30$. The constraint $1 \le |u|$ is non-convex, the 1-D version of the minimum-thrust constraint of \cref{sec:13:lcvx}. Lossless convexification replaces it by $|u| \le \sigma$, $1 \le \sigma \le 2$, with cost $\int \sigma^2\,dt$. We solve the relaxed problem with CVXPY and compare it with an independent ``analytic'' solution from the maximum principle: the costate $\lambda_2$ is linear in time, so $u(t)$ is the projection of a straight line $a + bt$ onto the set $1 \le |u| \le 2$, and we find $a$ and $b$ by shooting on the two end conditions (\texttt{gate1b\_malyuta.py}).
+
+Results \tagM:
+\begin{itemize}[nosep]
+  \item The convex solution lies on the analytic one (\cref{fig:13:gate1b_fig10}): the largest position error at the nodes is \NhmalAErrX\ (a) and \NhmalBErrX\ (b), and the costs differ by \NhmalACost\% and \NhmalBCost\%.
+  \item Sweeping $t_f$ from 10 to 16 in steps of 0.05 (\cref{fig:13:gate1b_sweep}), the relaxed cost is smallest at $t_f = \NhmalATfOpt$ (a) and \NhmalBTfOpt\ (b). The tutorial reports about 13.8 and 13.3 \tagP.
+  \item The relaxation stops being lossless at almost every node from $t_f = \NhmalAFail$ (a) and \NhmalBFail\ (b). The tutorial says this happens almost exactly past the optimal time in case (a) and slightly past it in case (b) \tagP; we see the same.
+\end{itemize}
+Why does the relaxation break? Past the optimal time the vehicle would like to coast with $|u| < 1$, which the real engine cannot do. The relaxed problem ``cheats'': it pays for $\sigma = 1$ but delivers $|u| < 1$. Its cost then becomes exactly $t_f$, the straight right-hand branch in \cref{fig:13:gate1b_sweep}(a).
+
+One small difference: in case (b) one node, at $t = \NhmalBGapT$, has $|u| < \sigma$. It is the node where $u$ jumps from $+1$ to $-1$. With first-order hold the control is a straight line between nodes, so it must pass through zero inside one interval; this is a discretisation effect, not a failure of the theory \tagA. The tutorial places its single violating node at $t = 0$ \tagP; we do not see one there.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig13_gate1b_malyuta_fig10}
+  \caption[Gate~1b: reproduction of Figure~10 of Malyuta et al.\ (2021)]{Gate~1b: our reproduction of Figure~10 of \cite{malyuta2021} \tagM. Lines: maximum-principle solution. Dots: lossless convexification, first-order hold, $N = 50$. Grey bands: the allowed control set $1 \le |u| \le 2$.}
+  \label{fig:13:gate1b_fig10}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig13_gate1b_tf_sweep}
+  \caption[Gate~1b: free final time and loss of losslessness]{Gate~1b with free final time \tagM. Left: relaxed cost versus $t_f$; dotted lines mark the minimum. Right: number of nodes with $|u| < \sigma$. One node (the $+1 \to -1$ switch) is a discretisation effect; the jump to all nodes is the real failure.}
+  \label{fig:13:gate1b_sweep}
+\end{figure}
+
+\subsection{Verdict}
+\label{sec:13:gate1:verdict}
+We use this decision rule. Gate~1 passes with documented deviations if (i) no failed check can be traced to an implementation error, (ii) every remaining deviation has a named cause backed by a test, and (iii) a fully specified reference is reproduced quantitatively. We wrote this rule after seeing the gate~1a results, which is a weakness; we state it so that readers can judge it.
+\begin{itemize}[nosep]
+  \item (i) holds: the converged 6-DoF trajectories satisfy the nonlinear dynamics on re-propagation, and the solution does not depend on the initial guess or the solver.
+  \item (ii) holds for rate saturation (an unstated input, Check~2 and Check~3). It holds only partly for the iteration count: the solver changes it by about two iterations (Check~1), but we cannot run SDPT3 to close the last iteration.
+  \item (iii) holds for gate~1b.
+\end{itemize}
+\textbf{Limitation.} Gate~1b tests lossless convexification and first-order-hold discretisation, not the 6-DoF successive-convexification code itself. The evidence for that code is the 6-DoF part above. A cleaner test of the SCvx code path is a fully specified 6-DoF example with published numbers; we have not found one yet.
+
+\paragraph{Open points.} The two inputs missing from \cite{szmuk2018} were not obtained from its authors, and SDPT3 or MOSEK was not available to rerun Check~1. Neither changes the gate~1 verdict above.

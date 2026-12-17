@@ -1,0 +1,61 @@
+%% ============================================================================
+%% Chapter 21: Ground Systems and Operations
+%% Label: Context. Writing phase: 3.
+%% Code: thesis/ch21/figures/make_ch21.py (fig21_mass, \Nga... macros).
+%% ============================================================================
+\input{ch21/ch21_numbers}
+
+\chapter{Ground Systems and Operations}
+\label{ch:21}
+\chapterstatus{Context}{3}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+A rocket is only half of a launch system. The other half stays on the ground: the tower that stacks it, the mount that holds it down, the tanks and pipes that fill it, the water that protects the pad, the software and people that decide whether it may fly, and the crews who make it ready again. For Super Heavy the ground also has a new job: the tower catches the booster. This chapter describes these ground systems with sourced facts, and asks why putting work on the ground rather than on the rocket can pay.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The catch envelope of Chapter~\ref{ch:17} is set by the tower's arms; the decision to close them is made by flight software on the booster and by people on the ground. A catch guidance law is only useful if it fits these ground rules.
+
+% ----------------------------------------------------------------------------
+\section{The launch tower and catch arms}
+\label{sec:21:tower}
+
+At Starbase, the launch tower is a steel structure about \SI{146}{m} tall (the height given in an FAA review in 2021), nicknamed ``Mechazilla'' by SpaceX \cite{wiki_starbase} \tagE. Two large arms on the tower, often called ``chopsticks'', do two jobs: before launch they lift the booster onto the launch mount and the ship onto the booster; after launch they catch the returning booster \cite{wiki_starbase} \tagE. A separate quick-disconnect arm gives the ship propellant and electrical connections until just before launch \cite{wiki_starbase} \tagE.
+
+The catch itself is described in Chapters~\ref{ch:08} and~\ref{ch:17}: the arms close around the booster while its engines still run, the booster settles onto the arms through its catch pins, and mechanisms then line it up \cite{nsf2024ift5} \tagE. The arms can be moved and their gap adjusted, which is why Chapter~\ref{ch:17} treats the arm position at closing time as part of the catch geometry \tagA. According to the article, shorter arms were installed on the second tower in January 2025, because catches on the first pad had been made closer to the tower than first planned \cite{wiki_starbase} \tagE.
+
+\section{Launch mount, flame deflection and propellant loading}
+\label{sec:21:mount}
+
+The booster stands on an orbital launch mount that holds it with twenty clamps and connects propellant and power \cite{wiki_starbase} \tagE. Under a running booster the mount must survive the exhaust of 33 engines. On the first Starship flight, 20~April 2023, it did not: the pad had no water-cooled protection, the exhaust dug a crater, and pieces of concrete and steel were thrown ``thousands of feet'' according to the U.S.\ Fish and Wildlife Service, as reported by Scientific American \cite{sciam2023pad} \tagE. A water-cooled steel plate had been considered before the flight and left out to avoid delay \cite{sciam2023pad} \tagE. A water deluge system was then built in July 2023 and tested at full pressure on 28~July 2023, before the second flight \cite{wiki_starbase} \tagE. The second pad adds a water-cooled upper plate and a flame diverter \cite{wiki_starbase} \tagE.
+
+Propellant comes from a tank farm next to the pads, which also stores water, nitrogen, helium and hydraulic fluid \cite{wiki_starbase} \tagE. On Flight~5, loading of both stages with methane and liquid oxygen ended about three minutes before launch (Chapter~\ref{ch:08}, \cite{wiki_ift5}) \tagE. Loading so close to launch keeps the propellant cold and dense; it also means that the ground system must fill thousands of tonnes in a short, tightly timed sequence \tagA.
+
+\section{Ground control software and range safety}
+\label{sec:21:range}
+
+Before and during flight, ground software watches thousands of measurements, runs the countdown sequence, and can stop it automatically. During flight, the rule that decides whether the vehicle may continue comes from range safety. In the United States, commercial launches and re-entries are licensed by the FAA under 14~CFR Part~450, in force since March 2021 \cite{faa2020streamlined} \tagP. Part~450 sets limits on the risk to the public for each launch: the expected number of casualties among the public must not exceed $1\times10^{-4}$, and the probability of casualty for any one member of the public must not exceed $1\times10^{-6}$ \cite{ecfr_part450} \tagP. There are similar limits for aircraft and for critical assets \cite{ecfr_part450} \tagP.
+
+When the operator uses \emph{flight abort} to meet these limits, the regulation requires flight safety limits that say when to end a flight, accounting for uncertainty, lost data and the delay before the abort acts; the abort must happen when valid real-time data show a limit is exceeded, or when tracking data are invalid and continued flight could break a limit \cite{ecfr_part450} \tagP.
+
+This has the same shape as the catch decision in this thesis. The arm-closing trigger (Chapter~\ref{ch:18}) checks the \emph{estimated} state against an envelope with a safety margin, because the true state is not known and the arms take time to close. A trigger that is too eager closes the arms on a booster that is not really in the box; a trigger that is too careful lets good catches go by. Range safety faces the same trade with the opposite goal \tagA. For the Flight~5 catch, NASASpaceFlight reported that the flight director had to command the catch before the boostback burn ended, and that software would abort it if a system critical to the catch was not healthy \cite{nsf2024ift5} \tagE.
+
+\section{From catch to next flight: inspection and turnaround}
+\label{sec:21:turnaround}
+
+A caught booster is already on the tower, at the launch site. It can be lowered, inspected and, in principle, placed back on the mount; the Starbase article describes catching as allowing ``more rapid reuse'' by putting the rocket back on the pad \cite{wiki_starbase} \tagE. In practice reuse has been slower so far. Booster~14 was caught on Flight~7 (16~January 2025) and flew again on Flight~9 (27~May 2025), the first Super Heavy to fly twice \cite{wiki_ift9,wiki_starship} \tagE: \NgabFourteenDays{} days between flights \tagM. On that flight it did not return to the tower; it was used for experiments (a steeper descent and a landing burn with one centre engine left off on purpose) and broke apart about \SI{1}{km} above the Gulf of Mexico \cite{wiki_ift9} \tagE. For comparison, Falcon~9 boosters that land on legs have been reflown up to 36 times (as of August 2026) \cite{wiki_falcon9} \tagE. These are the facts available; this thesis has no data on inspection steps or their durations.
+
+\section{Why a tower catch can save time and mass}
+\label{sec:21:why}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.62\textwidth]{fig21_mass}
+  \caption{Payload lost when dry mass is added to the first or second stage of the Falcon-9-class rocket of Chapter~\ref{ch:physics}, holding its ideal $\Delta v$ fixed \tagM.}
+  \label{fig:21:mass}
+\end{figure}
+
+How much does it help to leave the legs on the ground? Take the Falcon-9-class rocket of Chapter~\ref{ch:physics}, and fix its ideal $\Delta v$ (\SI{\NgadvIdeal}{km/s}, vacuum $I_\text{sp}$, the value that gives the published expendable payload of \SI{22.8}{t} \cite{wiki_falcon9}) \tagM. Then add dry mass to one stage and find the payload that keeps the same $\Delta v$ (\cref{fig:21:mass}). Each tonne added to the first stage costs about \SI{\NgalossOne}{kg} of payload; each tonne added to the second stage costs \SI{\NgalossTwo}{kg}, \Ngaratio{} times more \tagM. The first stage drops off early, so its extra mass is carried only part of the way.
+
+Two conclusions follow \tagA. First, removing the legs from the booster saves payload, but only about one eighth of the leg mass at fixed $\Delta v$ (somewhat more if the smaller landing reserve is also counted, as in Chapter~\ref{ch:physics}); a catch is worth it for this reason only if the tower is cheap compared with the payload saved over many flights. Second, the same arithmetic says that \emph{upper-stage} mass is about eight times as valuable. That is why catching the ship (Chapter~\ref{ch:22}), which would remove legs or landing gear from the stage that goes to orbit, would matter more than catching the booster.
+
+The other gain is time \tagA. A booster that lands on a drone ship at sea must be brought back to port; one that lands on a pad must be moved to the launch site; one caught by the tower is already there. Whether this turns into fast turnaround depends on inspection and refurbishment, for which, as \cref{sec:21:turnaround} says, there are no public data yet. The cost is precision: the booster must reach a box a few metres wide (Chapter~\ref{ch:17}), which is the guidance problem of this thesis.

@@ -1,0 +1,203 @@
+%% ============================================================================
+%% Chapter 18: Guidance for the Catch
+%% Label: Core. Writing phase: 1.
+%% Code: simulator/campaign.py, simulator/fasttruth.py, guidance/catch_classical.py,
+%% guidance/catch_mpc3.py, guidance/catch_scvx6.py; thesis/ch18/tune.py (tuning),
+%% thesis/ch18/figures/make_ch18.py (macros \Nu), thesis/ch18/figures/lessons.py (macros \Nw).
+%% Tests: tests/test_ch18.py.
+%% ============================================================================
+\input{ch18/ch18_numbers}
+\input{ch18/ch18_lessons_numbers}
+
+\chapter{Guidance for the Catch}
+\label{ch:18}
+\chapterstatus{Core}{1}{Draft v0.2 (2026-11-04). Tuning and design-lesson runs done}
+
+\begin{plainbox}
+Imagine three drivers who must park a long trailer in a tight garage. The first is an experienced driver who follows a simple rule of thumb and corrects as he goes. The second plans the whole path in advance, but thinks of the trailer as a single point. The third plans the path for the real trailer, with its length and the way it swings, and checks that both ends fit the garage.
+
+This chapter builds the three ``drivers'' for the tower catch: a classical guidance law (C), a 3-DoF optimizer that treats the booster as a point (B), and a 6-DoF optimizer that knows the booster's attitude and where its catch pins are (S). It then tunes each one by the same rule, on flights reserved for tuning. The chapter does not say which one is best. That answer comes from the pre-registered test in Chapter~\ref{ch:19}, on flights none of them has ever seen.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The research question compares S with C and B. A comparison is only fair if each method is built and tuned with the same care. The pre-registration (\texttt{docs/preregistration.md}) fixed the rules before any of the three existed: same simulator and lower-level software, separate tuning seeds, at most 50 tuned configurations each. This chapter shows how we kept to these rules. It also shows where we had to interpret them (amendments A1 to A5 of the pre-registration).
+
+% ----------------------------------------------------------------------------
+\section{The campaign simulator}
+\label{sec:18:sim}
+
+The main point: all three methods fly in the same world, the Chapter~\ref{ch:16} simulator with the pre-registered dispersions. They differ only in guidance.
+
+\paragraph{What is shared.} The truth model, sensors, the 18-state navigation filter, the attitude PID with its Chapter~\ref{ch:16} gains, the thrust allocation and the actuators are the same for every method. The truth model now runs as code compiled with Numba. It matches the Python code that passed gate~2 to within $4\times10^{-16}$ (\texttt{tests/test\_ch18.py}). So gate~2 still applies. One flight now takes about 3 to 7\,s of computer time, against about 19\,s with the Python code of Chapter~\ref{ch:16}.
+
+\paragraph{The world of each flight.} Every flight draws its world from its seed, exactly as in Section~4 of the pre-registration: steady wind of 0 to \SI{10}{m/s} from a random direction, gusts, start position and velocity, start attitude and rate, engine thrust, specific impulse, mass knowledge and aerodynamic coefficients. World quantities come from one random stream and sensor noise from another (\emph{common random numbers}). So a given seed gives the same world to C, B and S, whatever their engines do. This makes the comparison in Chapter~\ref{ch:19} paired, flight by flight.
+
+\paragraph{Tower frame and catch target.} The tower stands west of the catch point and the arms point east. So the booster arrives from the east, as on flight~5 (Chapter~\ref{ch:17}). In the simulation, the origin is the position of the centre of mass when the booster is upright and its pins rest on the rails. The pins point north. The mapping to the tower frame of Chapter~\ref{ch:17} is in \texttt{simulator/campaign.py} and is tested.
+
+\paragraph{When the arms close.} As pre-registered, the arms start to close at the first control step that meets two conditions. The step lies between \SI{20}{s} and \SI{30}{s} (the reference catch time is \SI{25}{s}). And the \emph{estimated} state is inside the exact envelope, with every margin at least 5\,\%. The catch succeeds if the \emph{true} state at that instant is inside the envelope. If the trigger never fires, the catch is aborted. This counts as a miss. So the methods cannot cheat with the true state: they are judged on the truth but must act on the estimate, as a real system would.
+
+% ----------------------------------------------------------------------------
+\section{Classical baseline (C)}
+\label{sec:18:classical}
+
+The main point: C is the Chapter~\ref{ch:16} tracker, made into a real baseline with replanning, wind estimation and an aim state chosen for the catch.
+
+C builds a quintic polynomial (fifth-order in time) from the current state to an \emph{aim state}: pins $h_{\text{aim}}$ above the rails, descending at $v_{\text{aim}}$, reached at time $T_{\text{arr}}$. After $T_{\text{arr}}$ the reference keeps descending slowly, so the pins pass through the vertical window of Chapter~\ref{ch:17} while the trigger looks for a catch. Every \texttt{replan\_dt} seconds C re-plans, starting from a blend of the reference and the estimate:
+\begin{equation}
+  \mathbf x_{\text{start}} = \mathbf x_{\text{ref}} + \beta\,(\hat{\mathbf x} - \mathbf x_{\text{ref}}),\qquad 0 \le \beta \le 1,
+  \label{eq:18:blend}
+\end{equation}
+and stops re-planning \texttt{freeze} seconds before $T_{\text{arr}}$. A PID tracker with a disturbance observer (Chapter~\ref{ch:16}) follows the reference. The observer estimates the wind and aerodynamic force. The attitude command points the booster along the thrust command. Tuned parameters: $h_{\text{aim}}, v_{\text{aim}}, T_{\text{arr}}$, \texttt{replan\_dt}, \texttt{freeze}, $\beta$ and four tracker gains.
+
+% ----------------------------------------------------------------------------
+\section{Second baseline: 3-DoF convex MPC with a box (B)}
+\label{sec:18:box}
+
+The main point: B is the method used by the prior open-source catch simulators. It is a point-mass convex optimizer, with the envelope written as a box on the centre of mass.
+
+At each replan, B starts from the blended start state \eqref{eq:18:blend} and solves a lossless-convexification problem. The problem covers the remaining time to $T_{\text{arr}}$ with $N$ steps \cite{acikmese2007,malyuta2021}:
+\begin{align}
+  \min\ & \textstyle\sum_k \Gamma_k\,\Delta t + w_{\text{term}}\big(\|\mathbf p_N - \mathbf p_{\text{aim}}\|^2 + \|\mathbf v_N - \mathbf v_{\text{aim}}\|^2\big) + w_{\text{run}}\,\overline{\|\mathbf u_{k,\text{side}}\|^2} + w_s \textstyle\sum s \nonumber\\
+  \text{s.t. }\ & \mathbf p_{k+1} = \mathbf p_k + \mathbf v_k \Delta t + \tfrac12(\mathbf u_k + \mathbf g + \hat{\mathbf d})\Delta t^2,\quad \mathbf v_{k+1} = \mathbf v_k + (\mathbf u_k + \mathbf g + \hat{\mathbf d})\Delta t, \nonumber\\
+  & \|\mathbf u_k\| \le \Gamma_k,\quad T_{\min}/m \le \Gamma_k \le T_{\max}/m,\quad u_{k,\text{Up}} \ge \Gamma_k\cos\theta_{\max}, \nonumber\\
+  & \text{terminal box on } \mathbf p_N, \mathbf v_N \text{ (Chapter~\ref{ch:17} one-at-a-time limits), softened by slack } s \ge 0.
+\end{align}
+Here $\mathbf u$ is the thrust acceleration, $\Gamma$ the slack that makes the minimum-thrust bound convex, and $\hat{\mathbf d}$ the observer's disturbance estimate. The box is the one fixed in the pre-registration: \SI{\NeLx}{m} along the arms, \SI{\NeLy}{m} across, descent below \SI{\NeLvdown}{m/s}, sideways speeds \SI{\NeLvx}{m/s} and \SI{\NeLvy}{m/s}, and the height window of Chapter~\ref{ch:17}. The problem is built once with CVXPY parameters, so a replan only changes numbers. A solve takes about \NusolveMedB\,ms. The planned acceleration is flown through the same kind of tracker as C (its gains, possibly zero, are tuned).
+
+% ----------------------------------------------------------------------------
+\section{6-DoF SCvx with the full catch envelope (S)}
+\label{sec:18:scvx}
+
+The main point: S plans with the booster's attitude, rate and pin geometry. It requires the planned final state to be inside the convex catch envelope of Chapter~\ref{ch:17}.
+
+\paragraph{Model.} The state is mass, position, velocity, attitude quaternion and body rate (14 numbers). The inputs are the total thrust of the three centre engines in body axes, acting at the gimbal plane, and a roll torque from differential gimbal (Chapter~\ref{ch:14}). The dynamics are those of Szmuk and Açıkmeşe \cite{szmuk2018} (Chapter~\ref{ch:13}) with the observer's disturbance estimate added as an acceleration. The final time is fixed at $T_{\text{arr}}$, because the arm-closing window is fixed.
+
+\paragraph{Convex subproblem.} Each SCvx iteration has three steps. It linearises the dynamics about the last plan. It discretises them exactly for a zero-order-hold input (the state transition matrix is integrated with RK4). Then it solves a second-order cone program with
+\begin{itemize}
+  \item thrust between its limits (lower limit linearised), tilt below $\theta_{\max}$, body rate below $\omega_{\max}$;
+  \item the convex catch envelope at the final node, written on the pin point in the tower frame (the small-angle form of Chapter~\ref{ch:17}, Section~\ref{sec:17:convex});
+  \item virtual control (heavily penalised) and a quadratic trust region, as in Chapter~\ref{ch:13};
+  \item a cost of propellant, plus a terminal aim term, a terminal attitude-and-rate term and a running cost on tilt, rate and side force.
+\end{itemize}
+The subproblem is built once and cached. One SCvx iteration takes about 60\,ms. A replan of two to four iterations takes about \NusolveMedS\,ms in the median. A plan that starts from a dispersed state converges to a virtual control below $10^{-6}$. When the planned inputs are flown through the nonlinear model, they reproduce the planned final state to within centimetres (\texttt{tests/test\_ch18.py}).
+
+\paragraph{How S's plan reaches the engines.} S passes two things to the shared lower levels. The first is a reference trajectory for the translation tracker, as C and B do. The second is its \emph{planned attitude}. This becomes the command of the shared attitude PID (corrected by the small rotation that the tracker's feedback asks for). The 3-DoF laws have no planned attitude. Their attitude command points the booster along the thrust command (amendment A3).
+
+% ----------------------------------------------------------------------------
+\section{What building the three laws taught us}
+\label{sec:18:lessons}
+
+The main point: four design choices decided whether the optimizers worked at all. We found each one on development seeds (neither tuning nor test seeds). We offered the same remedy to every method where it applies.
+
+\Cref{tab:18:lessons} reproduces each finding on 12 development seeds (\texttt{thesis/ch18/figures/lessons.py}) \tagM. We measure the best true envelope margin reached during the trigger window (0 means just inside the envelope). We use this measure because catches are too rare in untuned versions to show the effect.
+
+\begin{table}[t]
+\centering\small
+\caption{Design findings, reproduced on 12 development seeds \tagM. Median best true margin during the window (higher is better; $\ge 0$ means a catch state was reached) and catches.}
+\label{tab:18:lessons}
+\begin{tabular}{@{}p{6.2cm}cc@{}}
+\toprule
+Variant & Median best margin & Caught \\
+\midrule
+\csname @@input\endcsname ch18/ch18_lessons_rows.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{enumerate}
+  \item \textbf{Re-planning from the estimate can destabilise the loop.} Re-planning from the estimated state ($\beta = 1$) restarts the reference at the current state each time. This acts as an extra, fast feedback loop. The sideways motion of the booster is slow and starts in the wrong direction (the tail-wag zero of Chapter~\ref{ch:16}). So this extra loop can make it oscillate. The blend \eqref{eq:18:blend} and the freeze time are the remedy, and both are tuned for every method.
+  \item \textbf{A fuel-only objective lets the optimizer wander.} Propellant use hardly depends on the sideways path. So a plan that only minimises propellant is free to swing out and come back late, and successive plans drift. A small running cost on sideways acceleration (B) or on tilt, rate and side force (S) removes this.
+  \item \textbf{The plan must be flyable by the shared inner loop.} The first version of S used the full \SI{15}{\degree} of gimbal to push the booster sideways. The shared attitude loop points the booster along the thrust and uses the gimbal only to steer, so those side forces never happen. S therefore plans with the thrust within a small angle of the body axis (a tuned parameter, \SIrange{0.5}{2}{\degree}).
+  \item \textbf{A 6-DoF plan must command attitude, not only acceleration.} When S's plan reached the engines only as an acceleration, the attitude lagged the plan and the booster did not follow it. Commanding the planned attitude to the shared attitude PID fixed this. This is the main structural difference between S and the 3-DoF laws.
+\end{enumerate}
+
+\paragraph{What the reproduction confirms, and what it does not.} Three of the four findings reproduce clearly on the development seeds \tagM. Re-planning from the estimate with a short freeze is worst for C (median best margin \NwvaMed, against \NwvbMed{} when re-planning from the reference and \NwvcMed{} with the longer freeze). Without a running cost, B's median best margin falls from \NwveMed{} to \NwvdMed. With its attitude command taken from the thrust direction, as for C and B, S falls from \NwvhMed{} to \NwvgMed{} and catches nothing. Finding 3 does \emph{not} reproduce: with the planned attitude commanded, planning with the full \SI{15}{\degree} gimbal gives a median best margin of \NwvfMed{} against \NwvhMed{} for the default, and the same number of catches. It was decisive in an early version of S, before finding 4 was fixed. On its own, it is not. We keep the planning gimbal limit as a tuned parameter and do not claim it as a finding. Twelve seeds are few; these are illustrations of the mechanisms, not tests.
+
+Finding 4 favours S by construction: only a 6-DoF plan has an attitude to command. That is the point of the comparison (H2), not a flaw in it. But a reviewer should know that S received more design iterations than C and B. The equal \emph{tuning} budget does not make the \emph{design} effort equal. We say this again in Chapter~\ref{ch:19}.
+
+% ----------------------------------------------------------------------------
+\section{Tuning with the same budget}
+\label{sec:18:tuning}
+
+The main point: we tuned each method by the same procedure on the 200 tuning seeds. Chapter~\ref{ch:19} tests these tuned versions.
+
+\paragraph{Procedure (pre-registration amendment A1).} For each method we used 30 configurations: the hand-set default first, then 29 drawn at random from stated ranges (\texttt{thesis/ch18/tune.py}). All 30 fly tuning seeds 100000 to 100049. The 8 best also fly 100050 to 100199. The selected configuration has the highest catch rate on all 200 tuning seeds; ties are broken by propellant. If we count the early debugging runs (amendment A2), no method saw the tuning seeds with more than 42 configurations. This is below the cap of 50.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig18_tuning}
+  \caption{Tuning. (a) Catch rate of the 30 configurations of each method on the first 50 tuning seeds, sorted. (b) The 8 best of each on all 200 tuning seeds \tagM.}
+  \label{fig:18:tuning}
+\end{figure}
+
+\paragraph{Result on the tuning set.} \Cref{tab:18:tuning} gives the selected configurations' performance on the 200 tuning seeds \tagM. \textbf{These are not the results of the comparison.} Each number is the best of several tries on the same seeds, so it is biased upward by selection. Chapter~\ref{ch:19} measures the tuned methods on 1000 fresh test seeds.
+
+\begin{table}[t]
+\centering\small
+\caption{Selected configurations on the 200 tuning seeds \tagM. Caught: with a 95\,\% Wilson interval, for orientation only (selection bias). Propellant: median used to the trigger. Solve: median\,/\,largest 99th-percentile guidance computation per re-plan, on one core of the cloud machine used. Fails: solver failures.}
+\label{tab:18:tuning}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Method & Caught (\%) & Aborted (\%) & Prop.\ (t) & Solve (ms) & Fails & Closest limit in misses \\
+\midrule
+C & \NutuneC\ (\NuciLoC--\NuciHiC) & \NuabortC & \NupropC & -- & -- & \NubindC \\
+B & \NutuneB\ (\NuciLoB--\NuciHiB) & \NuabortB & \NupropB & \NusolveMedB\,/\,\NusolvePB & \NufailsB & \NubindB \\
+S & \NutuneS\ (\NuciLoS--\NuciHiS) & \NuabortS & \NupropS & \NusolveMedS\,/\,\NusolvePS & \NufailsS & \NubindS \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\caption{Selected configurations (index in the tuning log, and every parameter that differs from the defaults). Guidance: \texttt{h\_aim}, \texttt{v\_aim}: aim height of the pins (m) and descent speed (m/s) at arrival; \texttt{T\_arr}: arrival time (s); \texttt{replan\_dt}: time between plans (s); \texttt{freeze}: no re-planning in the last seconds before arrival (s); \texttt{beta}: how far a new plan starts from the estimate (1) rather than the old plan (0); \texttt{w\_\ldots}: cost weights; \texttt{N}, \texttt{K}: plan nodes; \texttt{iters}: SCvx iterations per plan; \texttt{tilt\_max\_deg}, \texttt{rate\_max\_deg}, \texttt{gimbal\_plan\_deg}: limits used in planning. Tracker: \texttt{wn\_pos}, \texttt{wn\_vert}: horizontal and vertical loop bandwidths (rad/s); \texttt{wi\_frac}: integral corner as a fraction of the bandwidth; \texttt{dob\_tau}: disturbance-observer time constant (s); \texttt{fb\_scale}: share of position feedback (0 = fly the plan only). Full definitions in \texttt{thesis/ch18/tune.py}.}
+\label{tab:18:selected}
+\begin{tabular}{@{}llp{11cm}@{}}
+\toprule
+Method & Index & Parameters \\
+\midrule
+\csname @@input\endcsname ch18/ch18_selected.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig18_example}
+  \caption{One tuning flight (seed 100007) with each selected method. (a) Ground track. (b, c) Position along and across the arms in the last 15\,s; shaded: the one-at-a-time position limits; dotted: trigger time when caught \tagM.}
+  \label{fig:18:example}
+\end{figure}
+
+\paragraph{What the tuning shows.} Four things stand out in \cref{fig:18:tuning,tab:18:tuning} \tagM.
+\begin{itemize}
+  \item \textbf{Most misses are aborts, not bad catches.} For all three methods, most failed flights never fired the trigger (\NuabortC\,\%, \NuabortB\,\% and \NuabortS\,\% of all flights for C, B and S). In these flights, the estimated state never entered the exact envelope with the required 5\,\% margin inside the time window. The limit closest to being met is usually the position of the catch pins along the arms (\NubindC, in \NubindShareC\,\% of C's misses). The pins must land on the usable part of the rails. This includes how far they move during the \SI{3}{s} the arms take to close, through sideways speed and through pitch rate times the \SI{40}{m} lever arm (Chapter~\ref{ch:17}). What limits the catch is arriving centred \emph{and still} at the moment the arms start to close.
+  \item \textbf{S is best on the tuning set, but its result is fragile.} S's selected configuration caught \NutuneS\,\% of the 200 tuning flights, against \NutuneC\,\% for C and \NutuneB\,\% for B, and used less propellant (\SI{\NupropS}{t} against \SI{\NupropC}{t}). But it is one configuration far above the others: the second-best S configuration caught less than half as many. A result that depends on one lucky configuration is exactly what selection bias produces. So the gap on the tuning set may shrink on fresh seeds. This is why we leave the decision to the test campaign.
+  \item \textbf{B is worst, as built here.} The 3-DoF box MPC plans to a box on the centre of mass and cannot see attitude. In the selected configuration, it also re-plans only every \SI{2}{s}. B is our implementation of the design used by prior open-source work, not that work itself. So its weaker result says something about this kind of design under our envelope. It is not a result about those projects.
+  \item \textbf{S is expensive and sometimes fails to solve.} Its median solve takes \SI{\NusolveMedS}{ms} and its largest 99th percentile is \SI{\NusolvePS}{ms}. This is longer than its re-plan period. On the tuning flights, \NufailsS{} solves failed; when a solve fails, the previous plan is kept (Chapters~\ref{ch:15} and~\ref{ch:20}). The simulator does not delay a plan by its computation time. This favours S (Chapter~\ref{ch:20}).
+\end{itemize}
+
+
+% ----------------------------------------------------------------------------
+\section{Divert and abort logic}
+\label{sec:18:abort}
+
+The main point: in this study, the only abort is the pre-registered one. If the estimated state never enters the envelope with a 5\,\% margin before \SI{30}{s}, the arms do not close.
+
+A real system needs more. It needs a decision, well before the tower, on whether to divert to a sea landing (as on Flight~6, when the catch was called off and the booster splashed down in the Gulf \cite{wiki_superheavy_list}). It needs checks of vehicle and tower health. It also needs a keep-out zone, so that an aborted booster never falls on the tower. None of that is modelled here \tagA. An aborted flight simply counts as a miss. This is conservative, and equally so for every method.
+
+\section{Engine-out during the landing burn}
+\label{sec:18:engineout}
+
+Not modelled in this campaign \tagA. If one of the three centre engines fails, the other two can still carry the booster. At full throttle they give about \SI{4.9}{MN}, and the weight near the catch is about \SI{3.2}{MN}. So they would hover at roughly 65\,\% (Chapter~\ref{ch:14} engine numbers). The harder problem is that their thrust no longer passes through the centre line. So the gimbals must hold a steady torque, and they have less left for steering. A study of engine-out needs the thrust allocation to be redone over the remaining engines. It is listed in Chapter~\ref{ch:24}.
+
+\section{Solver failure and safe fallback}
+\label{sec:18:fallback}
+
+If a solve fails (no optimal or near-optimal status), B and S keep their previous plan. If the first plan fails, they fall back to a straight-line reference. Every failure is counted (\cref{tab:18:tuning}). In the tuning flights of the selected configurations there were \NufailsB\ failed solves for B and \NufailsS\ for S.
+
+% ----------------------------------------------------------------------------
+\section{Limits of this chapter}
+\begin{itemize}
+  \item Tuning-set results are biased upward by selection; they are not the comparison.
+  \item S received more design iterations than C and B (\cref{sec:18:lessons}).
+  \item Random search with 30 configurations in up to 16 parameters is coarse. A method with fewer parameters (C) is searched more densely.
+  \item Computation times are from a Python implementation on a shared cloud machine; they show orders of magnitude, not flight-computer timing (Chapter~\ref{ch:20}).
+\end{itemize}

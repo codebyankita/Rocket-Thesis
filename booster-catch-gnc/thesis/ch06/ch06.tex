@@ -1,0 +1,91 @@
+%% ============================================================================
+%% Chapter 6: Flight in Space
+%% Label: Context. Writing phase: 3.
+%% Code: thesis/ch06/figures/make_ch06.py (all numbers in \Na... macros, fig06_budgets).
+%% ============================================================================
+\input{ch06/ch06_numbers}
+
+\chapter{Flight in Space}
+\label{ch:06}
+\chapterstatus{Context}{3}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+A ball thrown sideways falls to the ground. Throw it fast enough and the ground curves away as fast as the ball falls: the ball keeps falling but never lands. That is an orbit. This chapter explains how fast you must go to stay in orbit, how a spacecraft changes orbit with short engine burns, how two spacecraft meet and dock, how a ship comes home, and why Starship must be refilled with propellant in orbit before it can go to the Moon or Mars. It is context: the booster this thesis studies never reaches orbit, but its job is to put the ship there.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} Every kilogram of propellant the booster keeps for its return and catch is a kilogram not used to push the ship towards orbit (Chapter~\ref{ch:physics}). This chapter shows what the ship needs once it is up there, and so why a cheap, reusable booster is worth the trouble: Starship's Moon and Mars plans need many launches, one after another (\cref{sec:06:refill}).
+
+All numbers below come from \texttt{make\_ch06.py}. Gravitational parameters ($GM$) are taken from JPL \cite{jpl_astropar} \tagP; orbits are ideal (point masses, no air, instant burns) \tagA. The method follows Curtis \cite{curtis2020}.
+
+% ----------------------------------------------------------------------------
+\section{Orbits: Kepler, vis-viva, orbital elements}
+\label{sec:06:orbits}
+
+Kepler found three rules for planets: orbits are ellipses with the attracting body at one focus; a line from the body to the planet sweeps equal areas in equal times (so the planet moves fastest when closest); and the square of the period grows with the cube of the orbit's size. Newton's law of gravity explains all three \cite{curtis2020}.
+
+The most useful single equation is the \emph{vis-viva} equation, which gives the speed $v$ at distance $r$ from the centre on an orbit of semi-major axis $a$ (half the long axis of the ellipse):
+\begin{equation}
+  v^2 = \mu\left(\frac{2}{r} - \frac{1}{a}\right), \qquad \mu = GM. \label{eq:06:visviva}
+\end{equation}
+For a circle $a = r$, so $v = \sqrt{\mu/r}$; the period is $T = 2\pi\sqrt{a^3/\mu}$. A circular orbit \SI{400}{km} above the Earth (about the height of the International Space Station \tagE) needs \SI{\NavLeo}{km/s} and takes \SI{\NaperiodLeo}{min} per lap \tagM.
+
+Six numbers, the \emph{orbital elements}, fix an orbit and the spacecraft's place on it: size ($a$), shape (eccentricity $e$), tilt against the equator (inclination $i$), the direction in which the orbit crosses the equator going north (right ascension of the ascending node $\Omega$), where the closest point lies within the orbit (argument of periapsis $\omega$), and where the spacecraft is now (true anomaly $\nu$) \cite{curtis2020}. The first two say what the orbit looks like; the next three say how it sits in space; the last says where on it we are.
+
+\section{Manoeuvres: Hohmann transfers, plane changes}
+\label{sec:06:hohmann}
+
+To go from a low circle to a high circle, the cheapest two-burn route (for ratios of radii below about 12 \cite{curtis2020}) is the \emph{Hohmann transfer}: speed up once to stretch the orbit into an ellipse that just touches the higher circle, coast half an ellipse, then speed up again to round off the orbit. From \SI{400}{km} to geostationary orbit (\SI{42164}{km} from the Earth's centre \tagE) the burns are \SI{\NageoOne}{km/s} and \SI{\NageoTwo}{km/s}, \SI{\NageoTot}{km/s} in total, and the coast takes \SI{\NageoTime}{h} \tagM.
+
+Changing the tilt of an orbit is expensive, because the whole velocity vector must turn. A pure turn by angle $i$ at speed $v$ costs $2v\sin(i/2)$. Turning a \SI{400}{km} orbit by \ang{28.5} (the latitude of Cape Canaveral \tagE) would cost \SI{\NaleoPlane}{km/s} \tagM, almost as much as going to geostationary height. The trick is to turn where the spacecraft is slow: at the top of the transfer ellipse, the second burn and the turn are done together (law of cosines on the two velocity vectors). The second burn grows from \SI{\NageoTwo}{} to \SI{\NageoTwoPlane}{km/s}, and the whole trip to an equatorial geostationary orbit costs \SI{\NageoTotPlane}{km/s} \tagM.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig06_budgets}
+  \caption{(a) Ideal $\Delta v$ of common manoeuvres, starting from a \SI{400}{km} circular orbit \tagM. (b) $\Delta v$ a refilled ship can give, against the propellant in its tanks, for the assumed ship of \cref{sec:06:refill} \tagA.}
+  \label{fig:06:budgets}
+\end{figure}
+
+\section{Rendezvous and docking: Dragon and the ISS}
+\label{sec:06:rendezvous}
+
+Two spacecraft in nearly the same orbit move in a strange way relative to each other. To catch up with a target ahead, a chaser does not simply push forward: pushing forward raises its orbit, and a higher orbit is slower, so it falls behind. Instead it drops to a slightly lower, faster orbit, gains on the target, and raises its orbit again when close. Near the target the motion is described by the Clohessy--Wiltshire equations, a linear model of relative motion in a circular orbit \cite{curtis2020}. The last few hundred metres are flown slowly with small thrusters, with sensors measuring the distance and angle to the target.
+
+SpaceX's Crew Dragon docks with the International Space Station by itself: on 3~March 2019 it became the first American spacecraft to dock autonomously with the station, and the crew can take manual control if needed \cite{mae2019dragon} \tagE. The thrusters used for these small moves are Draco thrusters (Chapter~\ref{ch:03}, \cite{wiki_draco}) \tagE. Docking is closely related to the booster catch: both bring two large bodies together with small relative speed and small errors in position and attitude, and both must decide, close to contact, whether to go on or to abort. The difference is time. A docking can wait, hold position and try again; a falling booster cannot (Chapter~\ref{ch:17}).
+
+\section{Attitude in space: reaction control and thermal attitude}
+\label{sec:06:attitude}
+
+In space there is no air for fins to push on, so attitude is controlled by small thrusters (a reaction control system) or by spinning wheels inside the spacecraft (reaction wheels), which turn the spacecraft the other way by conservation of angular momentum \cite{curtis2020}. The rotation physics is the same as for the booster (Chapter~\ref{ch:10}); only the actuators change.
+
+Attitude also matters for heat. A side facing the Sun gets hot while a side facing deep space gets cold, and propellant tanks warm up and boil off. Spacecraft choose attitudes that keep sensitive parts shaded or roll slowly so heat spreads evenly \tagA. For a ship storing liquid methane and oxygen for days or weeks, this boil-off is a central question; NASA's HLS deputy program manager said in November 2024 that ``we don't really know what the boil off is'' and that early flights aim to measure it \cite{sfn2024hls} \tagE.
+
+\section{Propellant transfer in orbit and why Starship needs it}
+\label{sec:06:refill}
+
+The rocket equation (Chapter~\ref{ch:physics}) explains the problem. A ship that reaches low orbit has used almost all its propellant to get there. To leave for the Moon or Mars it needs several more km/s.
+
+\paragraph{An illustrative ship.} Take a ship with \SI{120}{t} dry mass, \SI{100}{t} payload, $I_\text{sp} = \SI{380}{s}$ and tanks holding \SI{1500}{t} of propellant \tagA. These are round numbers chosen by the authors to show the trend; they are not SpaceX data. If \SI{50}{t} of propellant is left on arrival in orbit \tagA, the ship can still give only \SI{\NadvLeft}{km/s}, while trans-Mars injection from \SI{400}{km} needs \SI{\Natmi}{km/s} \tagM (\cref{fig:06:budgets}b). Filling the tanks completely raises the available $\Delta v$ to \SI{\NadvFull}{km/s}. Trans-Mars injection alone needs about \SI{\NapropMars}{t} of propellant for this ship, or \NatankersMars{} tanker flights of \SI{100}{t} each \tagA; a full refill would take \Natankers{} \tagM. Each tanker flight is a booster flight, which is why a reusable, quickly turned-around booster is part of the plan.
+
+\paragraph{What NASA has said.} In November 2024, NASA's HLS deputy program manager, Kent Chojnacki, described the plan for the Artemis lunar lander: several launches gather propellant in a tanker in low Earth orbit, then the lander docks with the tanker, takes on the propellant and leaves for the Moon \cite{sfn2024hls} \tagE. He said SpaceX hoped to begin ship-to-ship transfer in the first half of 2025, and that a launch rate of about one per week from each pad would be ``great'' \cite{sfn2024hls} \tagE. On Starship Flight~3 (March 2024), propellant was moved between tanks inside one ship, as a NASA-funded demonstration; he said about five percent was transferred, more than expected \cite{sfn2024hls} \tagE. Ship-to-ship transfer is harder because it needs docking and a fluid coupling \cite{sfn2024hls} \tagE. These were plans as of late 2024. This thesis does not track whether later dates were met.
+
+\paragraph{Why it is hard.} In free fall, liquid does not sit at the bottom of a tank; it floats as blobs, with gas mixed in. Before transfer the liquid must be pushed to the outlet, for example by a small, steady thrust (``settling''), and cryogenic propellant keeps boiling off all the time \tagA. Measuring how much was transferred is itself hard when the liquid does not have a flat surface \tagA.
+
+\section{Deorbit, re-entry corridor, splashdown and landing}
+\label{sec:06:deorbit}
+
+Coming home starts with a small burn. To leave a \SI{400}{km} circular orbit, it is enough to slow down by about \SI{\Nadeorbit}{m/s} (\NadeorbitFrac\,\% of the orbital speed) so that the lowest point of the new orbit is \SI{50}{km} up, inside the thick air \tagM. The air then does the rest of the braking. At \SI{120}{km}, roughly where the air starts to matter, the ship is moving at \SI{\NaentrySpeed}{km/s} \tagM: almost all the energy put in on the way up is now turned into heat.
+
+The \emph{entry corridor} is the range of entry angles that work. Too steep, and the deceleration and peak heating are too high; too shallow, and the ship skips off the upper air or brakes too slowly \cite{curtis2020} \tagA. The heating physics is the same as for the booster (Chapter~\ref{ch:05}), but stronger: a booster falls back at 1 to \SI{2}{km/s}, a ship from orbit at about \SI{8}{km/s}, and convective heating grows roughly with the cube of speed (Chapter~\ref{ch:05}). This is why ships carry heat shields and boosters, so far, do not.
+
+At the end, Starship's ship flips upright and lands on its engines, so far in tests onto the ocean, as on Flight~5 (Chapter~\ref{ch:08}) \cite{wiki_ift5} \tagE.
+
+\section{Moon and Mars: what changes}
+\label{sec:06:moonmars}
+
+For flights beyond Earth orbit, engineers use \emph{patched conics}: near each body only that body's gravity counts, and the pieces are joined at the edge of each body's sphere of influence \cite{curtis2020}.
+
+\paragraph{Moon.} A Hohmann-like ellipse from \SI{400}{km} to the Moon's distance needs a trans-lunar injection of \SI{\Natli}{km/s} and takes \SI{\NatliDays}{days} \tagM (ignoring the Moon's own pull on the way). Arriving at the Moon and braking into a \SI{100}{km} circular lunar orbit costs \SI{\Naloi}{km/s}, and landing from there at least \SI{\NalunarLand}{km/s} more (the orbital speed, with no gravity loss) \tagM. Real landings need more, because the engine fights gravity during the slow final descent (Chapter~\ref{ch:physics}).
+
+\paragraph{Mars.} The Earth--Mars Hohmann transfer takes \SI{\NamarsDays}{days} \tagM. The ship must leave the Earth's influence with a leftover speed of \SI{\NavinfE}{km/s} (characteristic energy $C_3 = \SI{\NacThree}{km^2/s^2}$), which from \SI{400}{km} needs a burn of \SI{\Natmi}{km/s}, helped by the Earth's gravity well (the Oberth effect: a burn made deep in a gravity well adds more energy) \tagM. It arrives at Mars with \SI{\NavinfMars}{km/s} to spare and, falling into the Martian atmosphere, enters at about \SI{\NamarsEntry}{km/s} at \SI{125}{km} \tagM. Launch windows open once per synodic period, about \NasynodicMonths{} months \tagM, and real orbits are tilted and elliptical, so actual mission numbers vary from these ideal ones \tagA.
+
+\paragraph{What this means for the booster.} None of these manoeuvres is done by the booster. But all of them start with a full ship in low orbit, and every full ship means several booster flights (\cref{sec:06:refill}). The faster and cheaper a booster can be caught and reflown, the more of this becomes affordable \tagA. That is the reason for the precision this thesis asks of the catch.

@@ -1,0 +1,51 @@
+% Figure 17.1: catch geometry, top view (a) and side view (b). Not to scale.
+\begin{tikzpicture}[>=Stealth, font=\small]
+  % ---------------- (a) top view ----------------
+  \begin{scope}
+    \fill[gray!25] (-3.4,-2.6) rectangle (-2.6,2.6);
+    \node[rotate=90, font=\footnotesize] at (-3.0,0) {tower};
+    % arms (open)
+    \draw[thick, fill=orange!15] (-2.6,1.55) -- (2.4,2.05) -- (2.4,2.45) -- (-2.6,1.95) -- cycle;
+    \draw[thick, fill=orange!15] (-2.6,-1.55) -- (2.4,-2.05) -- (2.4,-2.45) -- (-2.6,-1.95) -- cycle;
+    \node[font=\footnotesize] at (1.6,2.65) {arm (open)};
+    % rails on arms
+    \draw[very thick, blue!60!black] (-0.9,1.72) -- (0.9,1.90);
+    \draw[very thick, blue!60!black] (-0.9,-1.72) -- (0.9,-1.90);
+    \node[font=\footnotesize, blue!60!black, anchor=west] at (2.5,1.3) {rail, length $L_r$};
+    \draw[->, blue!60!black] (2.5,1.3) -- (0.95,1.82);
+    % booster
+    \draw[thick, fill=gray!8] (0,0) circle (1.25);
+    \fill (0,0) circle (1.2pt);
+    % pins
+    \fill[black] (-0.18,1.25) rectangle (0.18,1.62);
+    \fill[black] (-0.18,-1.25) rectangle (0.18,-1.62);
+    \node[font=\footnotesize] at (0,0.55) {booster, $D$};
+    \node[font=\footnotesize, anchor=west] at (0.25,1.05) {pin};
+    % axes
+    \draw[->] (0,0) -- (1.0,0) node[right] {$x$};
+    \draw[->] (0,0) -- (0,-0.9) node[below right] {$-y$};
+    \draw[<->] (-2.2,-1.9) -- (-2.2,1.9) node[midway, left, font=\footnotesize] {gap};
+    \node at (0,-3.0) {(a) top view};
+  \end{scope}
+  % ---------------- (b) side view ----------------
+  \begin{scope}[xshift=8.2cm, yshift=-0.2cm]
+    \fill[gray!25] (-2.6,-2.9) rectangle (-1.9,3.0);
+    \node[rotate=90, font=\footnotesize] at (-2.25,-1.6) {tower};
+    % booster body
+    \draw[thick, fill=gray!8] (-0.6,-2.7) rectangle (0.6,2.8);
+    \fill (0,-0.9) circle (2pt) node[right, font=\footnotesize] {CoM};
+    % pins and arm
+    \fill[black] (-0.6,1.75) rectangle (-0.85,1.95);
+    \fill[black] (0.6,1.75) rectangle (0.85,1.95);
+    \fill[orange!40] (-1.9,1.25) rectangle (1.6,1.55);
+    \draw[very thick, blue!60!black] (-1.0,1.55) -- (1.2,1.55);
+    \node[font=\footnotesize, anchor=west] at (1.65,1.4) {arm, rail on top};
+    \draw[<->] (1.0,1.55) -- (1.0,1.75) node[midway, right, font=\footnotesize] {$h$};
+    % lengths
+    \draw[<->] (-1.2,-0.9) -- (-1.2,1.75) node[midway, left, font=\footnotesize] {$\ell$};
+    \draw[<->] (1.45,-2.7) -- (1.45,1.25);
+    \node[font=\footnotesize, anchor=west] at (1.5,-0.7) {$\ell_b$ (to skirt)};
+    \draw[<->] (-1.9,-2.5) -- (-0.6,-2.5) node[midway, below, font=\footnotesize] {$c_T$};
+    \node at (0,-3.4) {(b) side view (not to scale)};
+  \end{scope}
+\end{tikzpicture}

@@ -1,0 +1,195 @@
+%% ============================================================================
+%% Chapter 3: Rocket Engines and Propulsion
+%% Label: Supporting. Writing phase: 2.
+%% Code: thesis/ch03/figures/make_ch03.py (NASA CEA via RocketCEA, CoolProp). Macros: \Nf.
+%% ============================================================================
+\input{ch03/ch03_numbers}
+
+\chapter{Rocket Engines and Propulsion}
+\label{ch:03}
+\chapterstatus{Supporting}{2}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+Blow up a balloon and let it go. The air rushes out of the neck one way and the balloon flies the other way. A rocket engine does the same thing, but instead of stretched rubber it uses fire: two liquids burn in a small room at enormous pressure, and the hot gas leaves through a carefully shaped funnel, the nozzle, at more than \SI{3}{km/s}.
+
+Almost everything interesting about an engine is about doing this well: pushing the liquids in fast enough (pumps and turbines), making the gas leave as fast as possible (the nozzle), choosing the liquids (propellants), and keeping the engine alive while it does it again and again (reuse). For this thesis the engine also sets two hard limits on the catch: how gently it can push (minimum throttle) and how it can steer (gimbal).
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The guidance laws of Part~III command thrust between a minimum and a maximum, in a direction limited by the gimbal. Those limits, and the propellant used, come from the engine. This chapter explains where they come from, and checks the published Raptor and Merlin numbers against basic physics.
+
+% ----------------------------------------------------------------------------
+\section{What an engine must do: chamber, throat, nozzle}
+\label{sec:03:basics}
+
+The main point: an engine turns the chemical energy of its propellants into a fast, narrow jet; the thrust is the momentum the jet carries away plus a pressure term.
+
+A liquid engine has three main parts. In the \emph{combustion chamber} the fuel and oxidizer burn at high pressure $p_c$. The gas then speeds up through a narrowing to the \emph{throat}, the narrowest point, where it reaches the speed of sound. After the throat the \emph{nozzle} widens again, and the supersonic gas keeps speeding up as its pressure and temperature fall.
+
+The thrust is \cite{nasa_grc_thrust,nasa_grc_rktthsum}
+\begin{equation}
+  F = \dot m\, v_e + (p_e - p_a)\,A_e ,
+  \label{eq:03:thrust}
+\end{equation}
+where $\dot m$ is the mass flow, $v_e$ the exit velocity, $p_e$ and $A_e$ the pressure and area at the nozzle exit and $p_a$ the outside air pressure. The \emph{specific impulse} is the thrust per unit weight flow of propellant, $I_{sp} = F/(\dot m g_0)$, in seconds; Chapter~\ref{ch:physics} showed that it sets how much velocity change a stage can make.
+
+\paragraph{The throat fixes the mass flow.} Because the flow is sonic (``choked'') at the throat, the mass flow depends only on the chamber pressure, the throat area $A_t$ and the gas properties \cite{nasa_grc_rktthsum,sutton2017}:
+\begin{equation}
+  \dot m = \frac{p_c A_t}{c^*},
+  \label{eq:03:cstar}
+\end{equation}
+where $c^*$, the \emph{characteristic velocity}, measures how good the combustion is and does not depend on the nozzle. The nozzle's contribution is the \emph{thrust coefficient} $C_F = F/(p_c A_t)$, so that $F = C_F\,p_c A_t$ and $I_{sp} = C_F c^*/g_0$.
+
+\paragraph{Worked example: a Raptor-class engine.} Take the reported Raptor~3 numbers: chamber pressure \SI{330}{bar}, sea-level thrust \SI{2452}{kN}, sea-level expansion ratio $A_e/A_t = 34.34$, mixture ratio 3.6 \cite{wiki_raptor} \tagE. NASA's chemical-equilibrium program CEA \cite{gordon1994cea}, run through the RocketCEA wrapper \cite{rocketcea}, gives for methane and oxygen at these conditions \tagM: flame temperature \SI{\NfTc}{K}, $c^* = \SI{\Nfcstar}{m/s}$, ideal $I_{sp}$ \NfispVac\,s in vacuum and \NfispSL\,s at sea level. Then
+\begin{itemize}
+  \item mass flow at full sea-level thrust: $\dot m = F/(I_{sp} g_0) \approx \SI{\Nfmdot}{kg/s}$, about three-quarters of a tonne every second;
+  \item throat area from \eqref{eq:03:cstar}, so a throat diameter of about \SI{\Nfdthroat}{cm};
+  \item exit diameter about \SI{\Nfdexit}{m}, and exit pressure \Nfpe\,bar, almost exactly sea-level air pressure.
+\end{itemize}
+The last point is a design choice: the sea-level nozzle is sized so that the gas leaves at about the outside pressure (\cref{sec:03:nozzle}).
+
+\paragraph{A check on the published numbers.} The reported sea-level $I_{sp}$ of Raptor~3 is \SI{350}{s} \cite{wiki_raptor} \tagE. Our \emph{ideal} value, with no losses, is \NfispSL\,s, and no combination of mixture ratio 3.2 to 3.8 and chamber pressure 300 to \SI{350}{bar} gives more than \NfispSLmax\,s \tagM. Real engines lose a few percent to incomplete combustion, friction and nozzle shape \cite{sutton2017}. So the reported figure cannot be a measured sea-level value at these conditions; it may be rounded, refer to other conditions, or be a target. We keep \SI{350}{s} in the simulator (it changes propellant use by about 1\,\% and nothing else), but we flag it.
+
+% ----------------------------------------------------------------------------
+\section{Propellants: kerosene, methane and hydrogen with liquid oxygen}
+\label{sec:03:propellants}
+
+The main point: hydrogen gives the highest specific impulse, but it is so light that its tanks become huge; methane sits between kerosene and hydrogen, and burns cleanly enough to suit reuse.
+
+All three fuels burn with liquid oxygen (LOX), which boils at \SI{\NftbOX}{K} and has a density of \SI{\NfrhoLOX}{kg/m^3} \cite{coolprop} \tagM. \Cref{fig:03:propellants} compares them at the same chamber pressure (\SI{100}{bar}) and expansion ratio (40), each at a typical mixture ratio \tagA:
+
+\begin{table}[t]
+\centering\small
+\caption{Propellant comparison with liquid oxygen, ideal equilibrium values from NASA CEA at \SI{100}{bar} and $A_e/A_t = 40$ \tagM; liquid densities at the normal boiling point from CoolProp, RP-1 \SI{810}{kg/m^3} \tagE.}
+\label{tab:03:prop}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Fuel & Mixture ratio O/F & Vacuum $I_{sp}$ (s) & Bulk density (kg/m$^3$) & Boiling point of fuel (K) \\
+\midrule
+Kerosene (RP-1) & \NfmrRP & \NfispRP & \NfbulkRP & (liquid at room temperature) \\
+Methane & \NfmrCH & \NfispCH & \NfbulkCH & \NftbCH \\
+Hydrogen & \NfmrH & \NfispH & \NfbulkH & \NftbH \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hydrogen wins on $I_{sp}$ by more than 80\,s. But its density is only \SI{\NfrhoH}{kg/m^3}, so a hydrogen stage needs about 2.3 times the tank volume of a methane stage for the same mass of propellant, and tank volume means structure mass and drag. The panel (c) of \cref{fig:03:propellants} shows the result for a stage whose \emph{tank volume} is fixed (\SI{1000}{m^3}, \SI{100}{t} dry mass, \tagA): kerosene gives \SI{\NfdvRP}{km/s}, methane \SI{\NfdvCH}{km/s}, hydrogen only \SI{\NfdvH}{km/s}. Which fuel is ``best'' depends on what limits the design: mass or volume.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig03_propellants}
+  \caption{Kerosene, methane and hydrogen with liquid oxygen. (a) Ideal vacuum $I_{sp}$. (b) Bulk density of the propellant load. (c) Velocity change of a stage with a fixed tank volume of \SI{1000}{m^3} and \SI{100}{t} dry mass \tagM.}
+  \label{fig:03:propellants}
+\end{figure}
+
+\paragraph{Why methane suits reuse.} SpaceX gives three reasons for methane \cite{wiki_raptor} \tagE: it burns more cleanly than kerosene, leaving less carbon (soot) inside the engine, which matters for an engine that flies many times; it has a slightly higher $I_{sp}$ than kerosene and is cheap; and it can be made on Mars from carbon dioxide and water (the Sabatier reaction). Unlike hydrogen, methane is liquid at a temperature close to that of liquid oxygen (\SI{\NftbCH}{K} and \SI{\NftbOX}{K}), which simplifies tank insulation and a common bulkhead between the tanks.
+
+% ----------------------------------------------------------------------------
+\section{Nozzle physics: expansion ratio, sea-level and vacuum nozzles}
+\label{sec:03:nozzle}
+
+The main point: a larger nozzle gives more $I_{sp}$ in vacuum, but at sea level a nozzle that is too large lets the outside air push back, and can make the flow tear away from the wall.
+
+As the gas expands, its pressure falls (\cref{fig:03:nozzle}b). In vacuum ($p_a = 0$), every extra bit of expansion adds thrust, so vacuum engines use very large nozzles. At sea level the pressure term in \eqref{eq:03:thrust} turns negative once $p_e < p_a$; the best sea-level nozzle is the one with $p_e \approx p_a$, here an expansion ratio of about \NfepsMatched\ \tagM. That is almost exactly the reported Raptor value of 34.34, so the published Raptor nozzle is sized as theory says it should be.
+
+If $p_e$ falls far below $p_a$, the air pressure forces the flow to separate from the nozzle wall, which causes side loads and can damage the engine. A common rough criterion (Summerfield) is $p_e < 0.4\,p_a$ \cite{sutton2017} \tagA; the shaded part of \cref{fig:03:nozzle}a shows where that applies. This is why the vacuum Raptor (expansion ratio about 80, ideal vacuum $I_{sp}$ \NfispRvac\,s \tagM) is only fired in near-vacuum, and why Merlin Vacuum's large niobium nozzle extension is cooled by radiation, not by fuel \cite{wiki_merlin}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig03_nozzle}
+  \caption{Methane--oxygen at \SI{330}{bar}, mixture ratio 3.6 (NASA CEA, ideal) \tagM. (a) Specific impulse in vacuum and at sea level versus expansion ratio; dotted: reported Raptor and Raptor Vacuum ratios. (b) Exit pressure; the dotted line is where it equals sea-level air pressure.}
+  \label{fig:03:nozzle}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\section{Turbopumps and engine cycles}
+\label{sec:03:cycles}
+
+The main point: to reach hundreds of bar, the propellants must be pumped; the \emph{cycle} is the answer to the question ``what drives the pump's turbine, and where does that gas go?''
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\textwidth}{!}{\input{ch03/tikz/fig03_cycles}}
+  \caption{Four engine cycles (schematic). P: pump, T: turbine, GG: gas generator, PB: preburner; red arrows: hot gas.}
+  \label{fig:03:cycles}
+\end{figure}
+
+\begin{description}
+  \item[Pressure-fed (a).] A high-pressure gas (often helium) pushes the propellants out of the tanks. Simple and reliable, but the tanks must hold the full chamber pressure, so they are heavy. Common for small engines and thrusters.
+  \item[Gas generator (b).] A small fraction of the propellants burns in a gas generator to drive the turbine, and that exhaust is dumped overboard. Simple, but the dumped gas is wasted, and the chamber pressure is moderate. Merlin uses this cycle, with a fuel-rich gas generator, a single-shaft turbopump and \SI{9.7}{MPa} chamber pressure \cite{wiki_merlin} \tagE.
+  \item[Staged combustion (c).] The turbine gas, from a \emph{preburner}, is not dumped: it goes into the main chamber and burns there. Nothing is wasted and the chamber pressure can be much higher. The Space Shuttle main engine RS-25 uses this cycle with hydrogen: \SI{2994}{psia} (\SI{20.6}{MPa}) chamber pressure and \SI{452.3}{s} vacuum $I_{sp}$ \cite{l3harris_rs25} \tagP.
+  \item[Full-flow staged combustion (d).] Two preburners, one rich in oxidizer and one rich in fuel, drive two turbines, and \emph{all} of both propellants pass through a turbine. Each turbine runs on gas of the same kind as the propellant it pumps, which avoids mixing problems in the pump seals, and the turbines run cooler for the same power. Raptor is the first full-flow engine to fly \cite{wiki_raptor} \tagE; it reaches \SI{330}{bar} in operation (Raptor~3) \tagE.
+\end{description}
+
+Higher chamber pressure means a smaller, lighter engine for the same thrust, by \eqref{eq:03:cstar}. That is the main reason for the more complex cycles.
+
+% ----------------------------------------------------------------------------
+\section{Case study: the Merlin engine family}
+\label{sec:03:merlin}
+
+Merlin burns kerosene (RP-1) with liquid oxygen in a gas-generator cycle, with a pintle injector, an idea first used in the Apollo lunar module descent engine \cite{wiki_merlin} \tagE. Nine Merlin 1D engines power the Falcon~9 first stage, each with \SI{845}{kN} at sea level; the upper stage has one Merlin Vacuum with \SI{981}{kN} \cite{spacex_f9} \tagP. Reported specific impulses are \SI{282}{s} (sea level) and \SI{348}{s} for Merlin Vacuum, whose expansion ratio is 165 \cite{wiki_merlin} \tagE. Two details matter for landing:
+\begin{itemize}
+  \item \textbf{Throttle.} Merlin was designed to throttle from 100 to 70\,\%, later to about 40\,\% \cite{wiki_merlin} \tagE. At 40\,\% one Merlin still gives about \SI{\NfmerMinT}{kN}, more than the weight of a nearly empty Falcon~9 first stage, so the booster cannot hover; it must time its landing burn to reach zero speed exactly at the ground (Chapter~\ref{ch:physics}).
+  \item \textbf{Ignition.} Merlin ignites with a pyrophoric liquid, TEA--TEB, which burns on contact with oxygen \cite{wiki_merlin} \tagE. The amount carried limits the number of starts in a flight.
+\end{itemize}
+
+\section{Case study: the Raptor engine family}
+\label{sec:03:raptor}
+
+\begin{table}[t]
+\centering\small
+\caption{Raptor versions as reported \cite{wiki_raptor} \tagE. tf: tonnes-force.}
+\label{tab:03:raptor}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Version & Chamber pressure (bar) & Sea-level thrust & Vacuum thrust & Engine mass (kg) \\
+\midrule
+Raptor 1 & 250 & 185 tf & -- & 2080 \\
+Raptor 2 & 300 & 230 tf (2256 kN) & 258 tf & 1630 \\
+Raptor 3 & 330 (350 in tests) & 250 tf (2452 kN) & 275 tf & 1525 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Raptor burns subcooled liquid methane and liquid oxygen in a full-flow cycle (\cref{tab:03:raptor}). Its development shows how an engine is simplified for reuse and mass production \cite{wiki_raptor} \tagE: Raptor~2 replaced many bolted flanges with welds; Raptor~3 moved plumbing and sensors inside the engine structure, cooled by the same propellant that cools the chamber, so that the engine no longer needs a heat shield around it on the booster. SpaceX reported that during development more than 50 chambers melted and more than 20 engines exploded on test stands, and that by November 2022 it produced more than one Raptor a day \cite{wiki_raptor} \tagE. The thesis simulator uses Raptor~3: \SI{2452}{kN} at full thrust, 40 to 100\,\% throttle (Chapter~\ref{ch:14}).
+
+% ----------------------------------------------------------------------------
+\section{Ignition, restart and deep throttling}
+\label{sec:03:throttle}
+
+The main point: a returning booster must restart its engines in flight, more than once, and throttle deeply; both are harder than a single full-thrust burn.
+
+A Super Heavy booster lights engines for the ascent, the boostback burn and the landing burn (Chapter~\ref{ch:08}). Raptor uses spark-lit torch igniters in its preburners, and Raptor~2 has no separate igniter in the main chamber \cite{wiki_raptor} \tagE, so restarts do not use up an igniter fluid as Merlin's TEA--TEB does.
+
+Throttling down is limited by the engine's own physics: at low flow the injector pressure drop falls and combustion can become unstable, and the turbopumps move away from their best operating point \cite{sutton2017}. The reported range for Raptor is 40 to 100\,\% \cite{wiki_raptor} \tagE. For the catch this sets the lower limit on thrust: three Raptors at 40\,\% give \SI{2.94}{MN}, so a booster lighter than about \SI{300}{t} cannot hover on three engines (Chapter~\ref{ch:14}). The simulator's catch mass is about \SI{320}{t}.
+
+% ----------------------------------------------------------------------------
+\section{Thrust vector control: gimbals and actuators}
+\label{sec:03:tvc}
+
+The main point: a liquid engine steers by tilting the whole engine on a pivot (the gimbal); the actuators that tilt it set how fast and how far the booster can be steered.
+
+On Merlin, the hydraulic actuators are powered by high-pressure fuel from the turbopump itself, so no separate hydraulic system is needed \cite{wiki_merlin} \tagE. Super Heavy moved to electric thrust vector control, which ``removes two hydraulic power units'' from the booster's aft section, reducing mass and complexity \cite{nsf2023etvc} \tagE. Gimbal angle, rate and actuator bandwidth for Raptor are not published; the simulator assumes \SI{15}{\degree}, \SI{30}{\degree/s} and a \SI{50}{ms} lag (Chapter~\ref{ch:14}) \tagA. Chapter~\ref{ch:16} showed that a gimballed engine first pushes the tail the wrong way (the ``tail-wag'' zero), which is why the sideways motion of a tall booster cannot be steered quickly.
+
+% ----------------------------------------------------------------------------
+\section{Small thrusters: cold gas, Draco and SuperDraco, reaction control}
+\label{sec:03:small}
+
+Small thrusters control attitude when the main engines are off, or add control the gimbal cannot give (roll with a single engine).
+\begin{itemize}
+  \item \textbf{Cold-gas thrusters} release compressed gas through a nozzle, with no combustion. Falcon~9's first stage uses cold-gas thrusters to flip after separation; Super Heavy's thrusters use leftover tank gas \cite{sfn2020booster,wiki_superheavy} \tagE.
+  \item \textbf{Draco}: Dragon's 16 thrusters of \SI{400}{N} each, burning monomethylhydrazine with nitrogen tetroxide, a pair that ignites on contact (hypergolic), with \SI{300}{s} vacuum $I_{sp}$ \cite{wiki_draco} \tagE.
+  \item \textbf{SuperDraco}: eight larger engines on Crew Dragon for launch escape, about \SI{71}{kN} each, throttle 20 to 100\,\%, \SI{6.9}{MPa} chamber pressure, with a regeneratively cooled chamber printed in Inconel \cite{wiki_superdraco} \tagE.
+\end{itemize}
+Hypergolic, storable propellants suit such thrusters: they wait for months in the tanks and ignite reliably without an igniter. For short, rare, life-critical firings, simplicity beats performance.
+
+% ----------------------------------------------------------------------------
+\section{Engine health monitoring and engine-out behaviour}
+\label{sec:03:engineout}
+
+The main point: an engine controller watches pressures, temperatures and speeds, and shuts an engine down if it leaves its safe range; a vehicle with several engines can then continue.
+
+On 7~October 2012 (CRS-1), one of Falcon~9's nine first-stage engines ``suddenly lost pressure, resulting in an engine shutdown command being issued'' about 79\,s after launch; the flight computer computed a new ascent and Dragon reached orbit \cite{nsf2012crs1} \tagE. A secondary satellite was left in a low orbit, because a propellant check on the upper stage failed; engine-out costs performance. Multiple engines give this tolerance, but they also give more ways to fail: on Starship's first flight, three of the 33 booster engines were shut down before liftoff \cite{wiki_raptor} \tagE, and methane leaks caused fires in the engine bay \cite{nsf2023etvc} \tagE.
+
+For the catch, Chapter~\ref{ch:18} notes that losing one of the three centre engines in the last seconds leaves enough thrust (two engines can hover a \SI{320}{t} booster at about 65\,\% throttle \tagA) but creates an off-centre thrust that the gimbals must cancel. The thesis does not model engine-out (Chapter~\ref{ch:24}).
+
+% ----------------------------------------------------------------------------

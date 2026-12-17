@@ -1,0 +1,125 @@
+\chapter{Parameter Tables}
+\label{app:B}
+
+\section{Falcon~9-class reference vehicle (Chapter~\ref{ch:physics})}
+\begin{center}
+\small
+\begin{tabular}{@{}lrll@{}}
+\toprule
+Parameter & Value & Label & Source \\
+\midrule
+Stage 1 dry mass & \SI{22200}{kg} & \tagE & \cite{wiki_f9ft} \\
+Stage 1 propellant & \SI{410900}{kg} & \tagE & \cite{wiki_f9ft} \\
+Stage 1 engines & 9 & \tagP & \cite{spacex_f9} \\
+Engine sea-level thrust & \SI{845}{kN} & \tagP & \cite{spacex_f9} \\
+Engine $\Isp$, sea level / vacuum & \SI{282}{s} / \SI{311}{s} & \tagE & \cite{wiki_merlin} \\
+Stage 2 dry mass & \SI{4000}{kg} & \tagE & \cite{wiki_f9ft} \\
+Stage 2 propellant & \SI{107500}{kg} & \tagE & \cite{wiki_f9ft} \\
+Vacuum engine thrust & \SI{981}{kN} & \tagP & \cite{spacex_f9} \\
+Vacuum engine $\Isp$ & \SI{348}{s} & \tagE & \cite{wiki_merlin} \\
+Body diameter & \SI{3.7}{m} & \tagP & \cite{spacex_f9} \\
+Drag coefficient & 0.22 to 0.50 vs Mach & \tagA & generic slender body \\
+Entry-burn $\Delta v$ & \SI{500}{m/s} & \tagA & no public figure found \\
+Landing-leg mass & \SI{2000}{kg} & \tagA & illustrative only \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Gate~1 problem (Szmuk and Açıkmeşe 2018)}
+\begin{center}
+\small
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Parameter & Value & Label \\
+\midrule
+$m_{\text{wet}}$, $m_{\text{dry}}$ & 2, 1 & \tagP~\cite{szmuk2018} \\
+$T_{\min}$, $T_{\max}$ & 0.3, 5 & \tagP \\
+$\delta_{\max}$, $\theta_{\max}$, $\gamma_{gs}$ & $20^\circ$, $90^\circ$, $20^\circ$ & \tagP \\
+$\omega_{\max}$ & $60^\circ$ per time unit & \tagP \\
+$J_B$, $\mathbf{r}_{T,B}$, $\mathbf{g}_I$ & $0.01I$, $-0.01\,\mathbf{e}_1$, $-\mathbf{e}_1$ & \tagP \\
+$\mathbf{r}_{I,i}$, $\mathbf{v}_{I,f}$, $\boldsymbol\omega_{B,i}$, $q_f$ & $(4,4,0)$, $-0.1\,\mathbf{e}_1$, $0$, $(1,0,0,0)$ & \tagP \\
+Initial horizontal velocity & 4 to the west & \tagP \\
+Initial vertical velocity & 0 & \tagA\ (not stated) \\
+$\alpha_{\dot m}$ & 0.01 & \tagA\ (not stated) \\
+Best-match inputs (exploratory) & $v_{\mathrm{up},0} = -0.25$, $\alpha_{\dot m} = 0.05$ & \tagA\ (\cref{sec:13:gate1:followup}) \\
+$K$, $w_\nu$, $w_\Delta$, $w_{\Delta_\sigma}$ & 50, $10^5$, $10^{-3}$, $0.1$ & \tagP \\
+$\nu_{\text{tol}}$, $\Delta_{\text{tol}}$, $N_{\text{iter,max}}$ & $10^{-10}$, $10^{-3}$, 15 & \tagP \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Gate~1b problem (Malyuta et al.\ 2021, Problems 34 and 35)}
+\begin{center}
+\small
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Parameter & Value & Label \\
+\midrule
+Dynamics & $\dot x_1 = x_2$, $\dot x_2 = u - g$ & \tagP~\cite{malyuta2021} \\
+Control set & $1 \le |u| \le 2$ & \tagP \\
+Cost & $\int_0^{t_f} u^2\,dt$ & \tagP \\
+Boundary conditions & $x(0) = (0,0)$, $x(t_f) = (s,0)$ & \tagP \\
+Case (a) & $g = 0.1$, $s = 47$ & \tagP \\
+Case (b) & $g = 0.6$, $s = 30$ & \tagP \\
+$t_f$, discretisation & 10, first-order hold, $N = 50$ & \tagP \\
+Free-$t_f$ sweep & 10 to 16, step 0.05 & \tagA \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Navigation sensors and filter (Chapter~\ref{ch:11})}
+\begin{center}
+\small
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Parameter & Value & Label \\
+\midrule
+IMU (tactical, HG1700) & gyro 1.0\,$^\circ$/h, 0.125\,$^\circ/\sqrt{\mathrm h}$; accel.\ 1.0\,mg, 0.02\,m/s$/\sqrt{\mathrm h}$ & \tagP~\cite{novatel_hg1700} \\
+Bias instability & half the bias, Gauss-Markov, $\tau = \SI{300}{s}$ & \tagA \\
+GPS SPS & 8\,m horiz., 13\,m vert.\ (95\%) & \tagP~\cite{gps_sps2020} \\
+RTK & 1\,cm $+$ 1\,ppm (RMS); base \SI{1.5}{km} away & \tagP~\cite{novatel_oem7720}, \tagA \\
+GNSS velocity & 0.03\,m/s (RTK), 0.05\,m/s (SPS) & \tagP, \tagA \\
+Radar altimeter & $\sigma = \max(\SI{0.23}{m}, 1\%\,h)$ & \tagA\ from \cite{frick2021} \\
+Rates & IMU 100\,Hz, GNSS 10\,Hz, altimeter 20\,Hz & \tagA \\
+Initial errors & 2\,m, 0.2\,m/s, $0.5^\circ$ (1$\sigma$) & \tagA \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Control and actuators (Chapter~\ref{ch:14})}
+\begin{center}
+\small
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Parameter & Value & Label \\
+\midrule
+Mass near the catch & \SI{275}{t} empty $+$ \SI{25}{t} propellant & \tagE, \tagA \\
+Raptor~3 thrust; throttle & \SI{2.45}{MN}; 40 to 100\% & \tagE~\cite{wiki_raptor} \\
+Gimbal limit, rate, lag; loop delay & $15^\circ$, $30^\circ$/s, \SI{50}{ms}; \SI{30}{ms} & \tagA \\
+Lever arms: gimbal plane, grid fins & \SI{25}{m} below, \SI{43}{m} above the CoM & \tagA \\
+PID design & $\omega_n = 1.5$\,rad/s, $\zeta = 0.7$, $\omega_i = 0.2\,\omega_n$ & \tagA \\
+Grid fins & \SI{20}{m^2}, $C_{N_\alpha} = 2$/rad, $20^\circ$, 40\% transonic loss & \tagA \\
+Cold-gas thrusters & $2\times\SI{2}{kN}$ & \tagA \\
+Engine circles (inner 13) & 3 at \SI{1.4}{m}, 10 at \SI{3.4}{m} & \tagA \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Closed-loop simulator (Chapter~\ref{ch:16})}
+Table~\ref{tab:16:params} lists the main values; the complete, labelled list is the data class in \texttt{simulator/\allowbreak config.py}, which is the single source of truth for every simulation in Part~III.
+
+\section{Super Heavy-class vehicle (Part~III)}
+
+\paragraph{Mass, in one place.} The booster's empty mass is \SI{275}{t} \tagE\ in every model. The mass near the catch differs between chapters because each example states its own assumption: \SI{300}{t} in Chapters~\ref{ch:04} and~\ref{ch:14} (empty mass plus \SI{25}{t} of propellant), and \SI{320}{t} in Chapters~\ref{ch:03} and~\ref{ch:09} \tagA. The simulator of Part~III starts the last \SI{25}{s} at \SI{355}{t} and burns about 35 to \SI{38}{t}, so it reaches the catch at about \SI{320}{t} \tagM. The conclusions of each chapter do not depend on this difference.
+
+\paragraph{Lever arms.} In the simulator the centre of mass is \SI{25}{m} above the gimbal plane, and the catch pins are \SI{40}{m} above it (Table~\ref{tab:17:params}). The grid fins of the control study (\SI{43}{m}) sit close to the pins, as on Block~3, where the catch points are combined with the fins (Chapter~\ref{ch:17}). The gimbal plane is a few metres above the bottom of the engine skirt, so it differs from the pin-to-skirt distance of Chapter~\ref{ch:17}.
+The table below is generated from the code (\texttt{simulator/config.py} and \texttt{capture/envelope.py}) by \texttt{tools/make\_appendices.py}, so it always matches what was simulated. Upper part: vehicle, actuators, aerodynamics and wind of the Super Heavy-class booster used in Chapters~\ref{ch:16} to~\ref{ch:19}. Lower part: catch geometry of Chapter~\ref{ch:17}, nominal value with the low and high values used in the sensitivity study. The dispersions of the test campaign are in Chapter~\ref{ch:19}, and the tuned guidance parameters in Chapter~\ref{ch:18}.
+
+{\footnotesize
+\begin{longtable}{@{}lp{3cm}p{7.6cm}l@{}}
+\toprule
+Name & Value & Meaning & Label \\
+\midrule\endhead
+\csname @@input\endcsname appendices/appB_vehicle_rows.tex
+\bottomrule
+\end{longtable}}

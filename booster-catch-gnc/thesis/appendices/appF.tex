@@ -1,0 +1,54 @@
+\chapter{Glossary}
+\label{app:F}
+
+\begin{description}[style=nextline, leftmargin=1.5em, itemsep=2pt]
+  \item[Analytic redundancy] Using a model of the vehicle as an extra, independent opinion when comparing redundant sensors (Chapter 15).
+  \item[Arm-closing trigger] The rule that decides when the tower arms start to close: the estimated state must be inside the catch envelope with a safety margin, within a time window (Chapter 18).
+  \item[Ballistic entry] Entering the atmosphere without lift; its peak deceleration depends only on entry speed and angle (Allen and Eggers, Chapter 22).
+  \item[Boostback burn] An engine burn after stage separation that reverses the booster's downrange motion so it can return to the launch site.
+  \item[Bootstrap (paired)] Estimating the uncertainty of a difference by resampling the same test cases, with replacement, many times (Chapter 19).
+  \item[Catch envelope] The set of booster states (position, speed, attitude, timing) from which the tower arms can hold the booster safely (Chapter 17).
+  \item[Catch pins] Short beams on the booster's upper body that rest on the tower arms after a catch.
+  \item[Chopsticks] Informal name of the two arms of the Starbase launch tower that stack and catch the booster.
+  \item[Common random numbers] Giving every guidance law exactly the same random winds, start states and sensor errors, so differences come from the guidance alone (Chapter 18).
+  \item[Convex problem] An optimization problem whose feasible set and cost are convex; every local minimum is global.
+  \item[Delta-v ($\Delta v$)] A change in speed. The ``currency'' of rocketry: every manoeuvre costs some $\Delta v$.
+  \item[Disturbance observer] A filter that estimates the unknown acceleration acting on the vehicle (for example from wind) so the controller can cancel it.
+  \item[Drone ship] An uncrewed ship at sea on which a booster lands.
+  \item[Dynamic pressure] $\tfrac12 \rho v^2$, the pressure of the air hitting a moving vehicle.
+  \item[Effective exhaust velocity] Thrust divided by propellant mass flow rate.
+  \item[Entry burn] An engine burn that slows the booster before it enters the thick lower atmosphere.
+  \item[Error-state Kalman filter (ESKF)] A Kalman filter that estimates the small error of a nominal state, used to fuse inertial and satellite navigation (Chapter 11).
+  \item[FDIR] Fault detection, isolation and recovery: finding a failed part, deciding which one it is, and switching around it.
+  \item[First-order hold] Control interpolated linearly between time nodes.
+  \item[Flight-path angle] The angle between the velocity and the local horizontal.
+  \item[Gimbal lock] The loss of one rotational degree of freedom in an Euler-angle description at a pitch of $\pm90^\circ$.
+  \item[Gravity loss] $\Delta v$ spent holding the vehicle up against gravity instead of speeding it up.
+  \item[Gravity turn] A climb in which the thrust stays aligned with the velocity, so gravity gradually bends the path toward the horizontal.
+  \item[Hohmann transfer] The cheapest two-burn transfer between two circular orbits, along half an ellipse (Chapter 6).
+  \item[Hot staging] Lighting the upper stage's engines before the stages separate.
+  \item[Hoverslam] A landing burn timed so that speed and height reach zero together, used when the vehicle cannot hover.
+  \item[Lossless convexification] Replacing a non-convex constraint by a convex one whose optimum provably satisfies the original.
+  \item[Mass ratio] Initial mass divided by final mass.
+  \item[Max-Q] The point of a flight with the highest dynamic pressure.
+  \item[MECO] Main engine cut-off.
+  \item[Model predictive control (MPC)] Control that repeatedly solves a short optimisation over a prediction of the future and applies the first part of the answer.
+  \item[Part 450] The U.S. regulation (14 CFR Part 450) for licensing commercial launches and re-entries, with numerical limits on risk to the public.
+  \item[Patched conics] Approximating an interplanetary trajectory by pieces in which only one body's gravity acts.
+  \item[Pre-registration] Writing down hypotheses, tests and analysis before seeing the results, so they cannot be changed to fit the data.
+  \item[Quaternion] Four numbers that encode a rotation without singularities.
+  \item[Rate-monotonic scheduling] Giving the highest priority to the task with the shortest period; the Liu-Layland bound tells when all tasks meet their deadlines.
+  \item[Second-order cone program (SOCP)] A convex problem with linear cost and constraints of the form $\|A\mathbf{x}+\mathbf{b}\|\le\mathbf{c}^{\mathsf T}\mathbf{x}+d$.
+  \item[Specific impulse] Effective exhaust velocity divided by standard gravity, in seconds.
+  \item[Square-cube law] When a body grows, its volume grows faster than its surface: as the cube versus the square of its length.
+  \item[Staging] Discarding empty parts of a rocket during flight.
+  \item[Successive convexification] Solving a non-convex problem as a sequence of convex approximations around the previous solution.
+  \item[Terminal speed] The falling speed at which drag equals weight.
+  \item[Thrust-to-weight ratio] Thrust divided by weight; must exceed 1 to lift off.
+  \item[Time dilation] Writing time as $t = \sigma\tau$ so that a free final time becomes a decision variable.
+  \item[Trust region] A bound that keeps each step of an iterative method close to the previous solution.
+  \item[Virtual control] A penalised extra input that keeps every subproblem feasible.
+  \item[Vis-viva equation] The relation between speed, radius and orbit size: $v^2 = \mu(2/r - 1/a)$.
+  \item[Worst-case execution time (WCET)] The longest time a piece of code can take on given hardware; flight software must stay within its deadline even then.
+\end{description}
+

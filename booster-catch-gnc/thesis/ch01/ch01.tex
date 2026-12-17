@@ -1,0 +1,90 @@
+%% ============================================================================
+%% Chapter 1: Introduction
+%% Label: Core. Writing phase: 2.
+%% The short answer (Section 1.3) uses Chapter 19 macros (read in main.tex).
+%% ============================================================================
+
+\chapter{Introduction}
+\label{ch:01}
+\chapterstatus{Core}{2}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+Imagine throwing a pencil into the air and catching it, point down, between two chopsticks, while the wind blows. Now make the pencil seventy metres tall, give it engines, and let it steer itself. Since October 2024 SpaceX has done this three times with its Super Heavy booster: the booster flies back to its launch tower and the tower's arms catch it. This thesis asks how the booster should be steered in its last 25 seconds so that it arrives in the small space where the arms can hold it, and whether a smarter steering method really catches it more often. It also explains, step by step, all the rocket science a reader needs to follow that question.
+\end{plainbox}
+
+% ----------------------------------------------------------------------------
+\section{Why reusability matters: cost, cadence and access to space}
+\label{sec:01:why}
+
+For most of the history of spaceflight, the first stage of a rocket, its largest and most expensive part, fell into the sea after a few minutes and was lost. Reusing it changes the economics of launch in two ways \tagA. It spreads the cost of building the stage over many flights, and it lets a company launch more often without building more stages. Falcon~9 shows how far this has gone: one Falcon~9 booster had flown 36 times by August 2026, and the vehicle had launched 675 times \cite{wiki_falcon9} \tagE.
+
+Launch rate matters as much as cost. Chapter~\ref{ch:06} shows why: a Starship that reaches low Earth orbit has almost no propellant left, so a Moon or Mars mission needs several tanker flights to refill it. NASA's lunar lander programme expects ``several launches'' to gather propellant in orbit, and NASA's deputy programme manager said a rate of about one launch per week from each pad ``would be great'' \cite{sfn2024hls} \tagE. Every one of those launches needs a booster that comes back quickly and ready to fly again. A booster that returns to the tower that launched it, rather than to a ship at sea or a landing pad elsewhere, is a step towards that \tagA (Chapter~\ref{ch:21}).
+
+\section{Two ways to bring a booster home: Falcon~9 on its legs, Super Heavy into the tower}
+\label{sec:01:two}
+
+Falcon~9 lands on four legs, on land or on a drone ship \cite{wiki_falcon9} \tagE. Its last burn is a precise, autonomous manoeuvre computed on board \cite{blackmore2017} \tagP. Because Falcon~9 cannot hover, it must reach zero speed exactly at the ground (Chapter~\ref{ch:physics}).
+
+Super Heavy has no legs. Its launch tower has two large arms that, after launch, catch the returning booster by small pins on its sides \cite{wiki_starbase,nsf2024ift5} \tagE. The first catch was on Flight~5, 13~October 2024; Flights~7 and~8 were also caught \cite{wiki_starship} \tagE (Appendix~\ref{app:C}). Catching saves the mass of the legs and puts the booster back at the launch site, but the booster must now arrive in a box a few metres wide, slowly, upright and at the right moment (Chapter~\ref{ch:17}). Super Heavy can do this partly because, nearly empty and on three engines, it can just hover on its three centre engines at their lowest throttle, and so correct its errors near the end (Chapters~\ref{ch:09} and~\ref{ch:14}) \tagM.
+
+\section{The research question and why it is open}
+\label{sec:01:question}
+
+\paragraph{The question.} Under realistic uncertainty in wind, engine thrust and navigation, how does a 6-DoF guidance law that enforces a catch envelope derived from the tower's geometry compare with (a) a tuned classical guidance law and (b) a 3-DoF convex model predictive controller that aims at a simple position-and-velocity box, in delivering a simulated Super Heavy-class booster into a tower catch?
+
+This wording was fixed in the pre-registration (Chapter~\ref{ch:19}) before any of the three laws existed. It has two testable parts \tagA:
+\begin{description}[style=nextline, leftmargin=1.5em]
+  \item[H1] The 6-DoF law S raises the catch success rate over the classical law C by at least 10 percentage points, with no more than 5\,\% more propellant.
+  \item[H2] The 6-DoF law S raises the catch success rate over the 3-DoF box MPC B by at least 5 percentage points.
+\end{description}
+Either hypothesis can fail, and the thesis reports the result whichever way it comes out.
+
+\paragraph{Why it is open.} Landing a rocket with convex optimisation is well studied: lossless convexification for powered descent \cite{acikmese2007,blackmore2012} and successive convexification for 6-DoF landing \cite{szmuk2018,malyuta2021} (Chapters~\ref{ch:12} and~\ref{ch:13}). Writing a landing target as a set of allowed final states is also standard, including for precision landing under navigation uncertainty \cite{lishkova2024,kamath2025}. What is missing for a tower catch, as far as a literature and patent search in October 2026 could find (Chapter~\ref{ch:17}), is:
+\begin{itemize}
+  \item a catch envelope \emph{derived} from the catch geometry, with a reason for every limit. Three open-source catch simulators published in 2026 use envelopes whose numbers disagree by a factor of ten and are not derived \cite{aidenn8_2026,muzenitov2026,catchsim2026};
+  \item attitude and angular-rate limits of the envelope enforced inside a 6-DoF optimiser; the closest project states in a design record in its repository that its MPC does not model them \cite{muzenitov2026} \tagE;
+  \item a pre-registered comparison, with the envelope, hypotheses and analysis fixed before the results;
+  \item any peer-reviewed work on tower-catch guidance.
+\end{itemize}
+SpaceX has not published its catch guidance. This thesis does not claim to know how SpaceX does it.
+
+\paragraph{The answer, in short.} In 1000 paired simulated catches, the 6-DoF law S caught \NqpS\,\% of boosters, the classical law C \NqpC\,\% and the 3-DoF box MPC B \NqpB\,\%, and S used less propellant than C \tagM. Both hypotheses are supported by the pre-registered rules (Chapter~\ref{ch:19}). The failure analysis points to a reason, which we did not isolate in a separate test \tagA: the catch pins sit far above the centre of mass, so the booster's rotation rate while the arms close moves the pins as much as its sideways speed does, and only S plans the rotation (Chapter~\ref{ch:17} and Section~\ref{sec:19:failures}). An exploratory test added afterwards shows an important condition: when S's plans arrive \SI{0.15}{s} late, close to its real re-plan time on our cloud computer, its lead over C shrinks from \NqdSC{} to \NqfAllSCd{} points on the 1000 test seeds (still clearly above zero), and with \SI{0.6}{s} it disappears (Chapter~\ref{ch:19}). Making S faster by doing less work per plan made it catch fewer boosters. S is better only if it can re-plan fast without cutting corners. The secondary conditions add that its lead is large in light wind, gone at a steady \SI{10}{m/s} (the top of the main campaign's wind range) and reversed at \SI{15}{m/s}. Its propellant advantage also disappears when only flights that both S and C caught are compared. The result holds for our model, with limits stated in Chapters~\ref{ch:19} and~\ref{ch:24}.
+
+\section{Contributions}
+\label{sec:01:contrib}
+
+The thesis makes five contributions. Each is checked by code in the public repository.
+\begin{enumerate}
+  \item \textbf{An open 6-DoF booster simulator}, verified against published results and against simple cases with known answers (its equations and integration, not its match to the real vehicle) (Chapters~\ref{ch:10}, \ref{ch:11}, \ref{ch:14} and~\ref{ch:16}).
+  \item \textbf{Reproductions} of a 3-DoF lossless-convexification result and a 6-DoF successive-convexification result from the literature, including where the reproduction does not match and why (Chapter~\ref{ch:13}).
+  \item \textbf{A catch envelope derived from the public catch geometry}, with a stated reason and source for every limit on position, velocity, attitude, angular rate and roll alignment, written as convex constraints, with a study of which limit binds first (Chapter~\ref{ch:17}).
+  \item \textbf{A pre-registered Monte Carlo comparison} of three guidance laws that differ only in guidance, flown with common random numbers on 1000 test cases each (Chapters~\ref{ch:18} and~\ref{ch:19}).
+  \item \textbf{A real-time C++ guidance core and an interactive browser demo} (Chapter~\ref{ch:20}).
+\end{enumerate}
+
+\section{What is public, what is modelled, what is assumed}
+\label{sec:01:labels}
+
+Very little about Super Heavy is published in engineering detail. The thesis therefore labels every factual claim with one of four tags, explained in ``How to read this thesis'' and listed for every chapter in Appendix~\ref{app:H}:
+\begin{itemize}
+  \item \tagP{} primary source: a peer-reviewed paper, a standard, a regulation, or an official document of the organisation concerned;
+  \item \tagE{} secondary source or estimate: a news report, an encyclopedia article, a webcast or post quoted by others, an open-source project;
+  \item \tagM{} computed in this thesis, by code in the repository;
+  \item \tagA{} an assumption or an argument made by the authors.
+\end{itemize}
+Every number in the text that comes from a computation is written into the document by the code that computes it, so the text and the code cannot disagree. The vehicle model is ``Super Heavy-class'': its size, engines and thrust follow public estimates \tagE, but its mass properties, catch-pin positions, arm geometry and aerodynamic coefficients are assumptions \tagA (Appendix~\ref{app:B}). The results are therefore about guidance methods for a booster like Super Heavy, not about the real vehicle.
+
+\paragraph{Gates.} The work was organised around three checks, called gates, each with a written pass rule. Gate~1 checks our convex guidance code against published results (Chapter~\ref{ch:13}); gate~2 checks the simulator's equations and integration (Chapter~\ref{ch:16}); gate~3 is the review of threats to the validity of the main comparison (Chapter~\ref{ch:19}).
+
+\section{Map of the thesis and reader paths}
+\label{sec:01:map}
+
+The thesis has five parts.
+\begin{description}[style=nextline, leftmargin=1.5em]
+  \item[Part I, How a Rocket Works (Chapters 1--8)] Physics, engines, structures, aerodynamics, flight in space, the SpaceX fleet and one complete mission, Flight~5, from launch to catch.
+  \item[Part II, Guidance, Navigation, Control and Flight Software (Chapters 9--15)] Hovering, 6-DoF dynamics, navigation, convex optimisation, powered-descent guidance, control and actuators, and flight software.
+  \item[Part III, Contribution (Chapters 16--20)] The closed-loop simulator, the catch envelope, the three guidance laws, the pre-registered test campaign and the real-time implementation.
+  \item[Part IV, Beyond Recovery (Chapters 21--23)] Ground systems, scaling up and rocket transport, and safety, regulation and the environment.
+  \item[Part V, Conclusions (Chapters 24--25)] Limitations, future work and the answer to the research question.
+\end{description}
+A reader new to rockets can read Part~I in order. A reader who knows rockets but not guidance can start at Chapter~\ref{ch:09}. A reader who wants only the research can read this chapter, Chapters~\ref{ch:16} to~\ref{ch:19}, and Chapters~\ref{ch:24} and~\ref{ch:25}. Every chapter starts with a short overview, and every number in it can be reproduced by running the chapter's script.

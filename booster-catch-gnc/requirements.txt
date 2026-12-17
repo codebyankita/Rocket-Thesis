@@ -1,0 +1,16 @@
+numpy>=2.0
+scipy>=1.13
+matplotlib>=3.9
+pytest>=8.0
+nbformat>=5.10
+nbconvert>=7.16
+ipykernel>=6.29
+cvxpy>=1.5
+clarabel>=0.9
+ecos>=2.0
+sympy>=1.12
+bsk>=2.12
+numba>=0.60          # compiled truth model (Chapters 18-19)
+rocketcea>=1.2       # NASA CEA wrapper (Chapter 3); needs gfortran to build
+CoolProp>=6.6        # propellant properties (Chapter 3)
+playwright>=1.45     # only for thesis/ch20/figures/demo_batch.py (runs the browser demo headless)

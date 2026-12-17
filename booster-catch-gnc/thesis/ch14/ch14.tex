@@ -1,0 +1,225 @@
+%% ============================================================================
+%% Chapter 14: Control and Actuation
+%% Label: Core. Writing phase: 1.
+%% Code: control/vehicle.py, control/attitude.py, control/authority.py,
+%% control/allocation.py; thesis/ch14/figures/make_ch14.py. Macros: ch14_numbers.tex (prefix \Nc).
+%% ============================================================================
+\input{ch14/ch14_numbers}
+
+\chapter{Control and Actuation}
+\label{ch:14}
+\chapterstatus{Core}{1}{Draft v0.1 (2026-10-28)}
+
+\begin{plainbox}
+Guidance is the plan: ``be here, at this speed, pointing this way, in five seconds''. Control is the hands that carry out the plan, many times a second, while wind pushes and engines are never quite perfect. A booster has four kinds of hands: it can swivel its engines (\emph{gimbal}), turn them up or down (\emph{throttle}), tilt the lattice \emph{grid fins} on its top, and puff small gas \emph{thrusters}.
+
+Every hand has limits: it can only move so far, so fast, and only when there is thrust or air to push against. This chapter shows how a controller is designed, how much delay it can tolerate, which hand works at which altitude, how a computer splits one command across 13 engines, and what goes wrong when an actuator hits its limit.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The research question compares guidance methods, but every method reaches the catch only through the same controller and actuators. If the controller cannot follow the plan, a better plan does not help. This chapter fixes the controller and actuator model used by the simulator (Chapter~\ref{ch:16}), so that the comparison in Chapter~\ref{ch:19} tests guidance, not tuning luck.
+
+\paragraph{The vehicle.} We use a Super Heavy-class booster near the catch, with values from public sources where they exist (\cref{tab:14:vehicle}). Two facts matter most. First, only the inner 13 of the 33 engines gimbal, and the booster lands on the inner three \tagE~\cite{wiki_superheavy}. Second, with our assumed \SI{\Ncm}{t} at the catch, three Raptor~3 engines hover the booster at \Nchover\% throttle, which is also their minimum throttle \tagM: the booster can just hover, but cannot push less than its weight. It must therefore aim to stop exactly at the catch point, which is why guidance and control matter so much here.
+
+\begin{table}[t]
+\centering\small
+\caption{Super Heavy-class booster near the catch.}
+\label{tab:14:vehicle}
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Parameter & Value & Label \\
+\midrule
+Empty mass, Block 1/2 & \SI{275}{t} & \tagE~\cite{wiki_superheavy} \\
+Propellant left near the catch & \SI{25}{t} & \tagA \\
+Height; diameter & \SI{71}{m}; \SI{9}{m} & \tagE~\cite{wiki_superheavy} \\
+Pitch inertia (thin-walled cylinder) & $\NcJyy\times10^6$\,kg\,m$^2$ & \tagM \\
+Raptor~3 sea-level thrust (nominal) & \SI{\NcTmn}{MN} & \tagE~\cite{wiki_raptor} \\
+Throttle range & 40 to 100\% & \tagE~\cite{wiki_raptor} \\
+Gimballed engines; landing engines & inner 13; inner 3 & \tagE~\cite{wiki_superheavy} \\
+Gimbal limit; gimbal rate limit & $15^\circ$; $30^\circ$/s & \tagA \\
+Gimbal actuator lag; loop delay & \SI{50}{ms}; \SI{30}{ms} & \tagA \\
+CoM above gimbal plane; grid fins above CoM & \SI{\Nclg}{m}; \SI{43}{m} & \tagA \\
+Grid fins & 3 (Block 3), electrically actuated & \tagE~\cite{wiki_superheavy} \\
+Unpowered attitude control & cold-gas thrusters on ullage gas & \tagE~\cite{wiki_superheavy} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\section{Attitude control loops}
+\label{sec:14:attitude}
+
+The main point: control is built as nested loops, each several times faster than the one around it, and a simple PID loop on attitude is enough to start, if its delay margin is checked.
+
+\subsection{The cascade}
+\Cref{fig:14:cascade} shows the structure used by most launch vehicles and by this thesis. Guidance replans slowly (about once per second, Chapter~\ref{ch:13}). A \textbf{translation loop} turns position and velocity errors into a desired thrust vector, which means a desired \emph{attitude}, because the engines push along the body axis. An \textbf{attitude loop} turns attitude errors into a desired torque. \textbf{Allocation} turns that torque into engine and fin commands. The rule of thumb is to make each inner loop about three to five times faster than the loop around it, so that the outer loop can treat the inner one as ideal \tagE~\cite{astrom_murray}.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\textwidth}{!}{\input{ch14/tikz/fig14_cascade}}
+  \caption{The control cascade, from guidance to actuators, with navigation feedback.}
+  \label{fig:14:cascade}
+\end{figure}
+
+NASA's Space Launch System uses the same structure: a three-axis autopilot with load relief, stabilised against bending and slosh with traditional bending filters, and a control-allocation scheme \tagP~\cite{wall2014aac,vanzwieten2014}.
+
+\subsection{The pitch plant}
+For small angles, one axis of the booster with a gimballed engine is (Chapter~\ref{ch:10})
+\begin{equation}
+  J\ddot\theta = T\,l\,\sin\delta + M_\alpha\theta + M_d
+  \quad\Longrightarrow\quad
+  \ddot\theta \approx b\,\delta + a\,\theta + d,
+  \qquad b = \frac{T l}{J},
+  \label{eq:14:plant}
+\end{equation}
+where $\theta$ is the tilt, $\delta$ the gimbal angle, $a = M_\alpha/J$ the aerodynamic stiffness ($a>0$ means the vehicle is statically unstable and tips over on its own) and $d$ a disturbance, for example from a centre of mass that is not exactly on the axis. Near the catch the speed is low, so we set $a = 0$ \tagA. With three engines at hover thrust, $b = \Ncb$\,rad/s$^2$ per radian, or only $\NcbDeg$\,rad/s$^2$ per degree of gimbal \tagM. A large booster turns slowly.
+
+\subsection{PID design by pole placement}
+The controller commands
+\begin{equation}
+  \delta_{\mathrm{cmd}} = -\Big(K_p\,e + K_d\,\dot\theta + K_i\!\int e\,dt\Big), \qquad e = \theta - \theta_{\mathrm{cmd}} .
+  \label{eq:14:pid}
+\end{equation}
+The derivative acts on the measured rate, not on the error, so a sudden command does not produce a spike. The integral removes steady errors such as the one caused by a centre-of-mass offset: an offset of only \SI{0.10}{m} needs a constant $\NcdistGimbal^\circ$ of gimbal to hold attitude \tagM. With $a=0$, the closed loop has the characteristic polynomial
+\begin{equation}
+  s^3 + bK_d\,s^2 + bK_p\,s + bK_i = (s^2 + 2\zeta\omega_n s + \omega_n^2)(s + \omega_i),
+\end{equation}
+so the gains follow from the chosen bandwidth $\omega_n$, damping $\zeta$ and integral corner $\omega_i$:
+\begin{equation}
+  K_d = \frac{2\zeta\omega_n + \omega_i}{b},\qquad
+  K_p = \frac{\omega_n^2 + 2\zeta\omega_n\omega_i}{b},\qquad
+  K_i = \frac{\omega_n^2\omega_i}{b}.
+\end{equation}
+With $\omega_n = \Ncwn$\,rad/s, $\zeta = \Nczeta$ and $\omega_i = 0.2\,\omega_n$ \tagA: $K_p = \Nckp$, $K_d = \Nckd$\,s, $K_i = \Ncki$\,s$^{-1}$ \tagM. A unit test checks that the closed-loop poles land where they were placed.
+
+\subsection{Stability margins: how much delay can the loop take?}
+A designed bandwidth means nothing if the real loop is slower than the model. Actuators lag, computers take time, and sensors filter. Each delay $\tau_d$ removes phase $\omega\tau_d$ at frequency $\omega$, and enough lost phase makes the loop unstable. Flight control engineers measure this with two numbers \cite{astrom_murray}:
+\begin{itemize}[nosep]
+  \item the \textbf{gain margin}, how much the loop gain could grow before instability;
+  \item the \textbf{phase margin}, how much extra phase lag the loop could take.
+\end{itemize}
+NASA's current best practice for launch vehicles is at least 6\,dB and $30^\circ$ for the rigid body, undispersed, and 3\,dB and $20^\circ$ with dispersions \tagP~\cite{nesc2022margins}.
+
+Our design, with a \SI{50}{ms} actuator lag and \SI{30}{ms} delay, has a gain margin of \SI{\Ncgm}{dB}, a phase margin of $\Ncpm^\circ$ at a crossover of \SI{\Ncwc}{rad/s}, and a lower gain margin of \SI{\Ncgml}{dB} (the gain can also \emph{shrink} that much before the loop goes unstable) \tagM. \Cref{fig:14:margins} shows the trade-off: a faster loop leaves less margin. With \SI{30}{ms} of delay the loop meets 6\,dB and $30^\circ$ up to $\omega_n \approx \NcwnMaxShort$\,rad/s; with \SI{100}{ms}, only up to \NcwnMaxLong\,rad/s.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig14_margins}
+  \caption{Phase and gain margin of the pitch loop versus designed bandwidth, for three loop delays \tagM. Dashed: 30$^\circ$ and 6\,dB. Dotted: our design. Gain margin is not drawn where the loop is unstable.}
+  \label{fig:14:margins}
+\end{figure}
+
+\begin{whynotbox}[Why not make the loop as fast as possible?]
+Speed costs margin (\cref{fig:14:margins}), and a long booster is not rigid. Its first bending mode may be only a few hertz \tagA. A fast attitude loop that ``sees'' bending through the IMU can pump energy into it. Real launch vehicles use bending filters for this \cite{wall2014aac} and keep 12\,dB of margin on gain-stabilised flexible modes \cite{nesc2022margins}. Our rigid model cannot check this; it is listed among the limitations in Chapter~\ref{ch:24}.
+\end{whynotbox}
+
+% ----------------------------------------------------------------------------
+\section{Thrust vector control and throttling}
+\label{sec:14:tvc}
+
+The main point: the gimbal steers the thrust and makes torque; the throttle sets the thrust's size. During a landing burn they are the main controls.
+
+\paragraph{Gimbal.} Tilting an engine by $\delta$ moves a part $T\sin\delta$ of its thrust sideways, which creates a torque $T\,l\sin\delta$ about the centre of mass, and also a side force. That side force is a cost: to turn the nose one way, the tail is pushed the other way first. Super Heavy moved from hydraulic to electric gimbal actuators, removing its hydraulic power units \tagE~\cite{wiki_superheavy}. Electric actuators have their own limits on angle, rate and bandwidth; we model one as a first-order lag with position and rate limits (\cref{tab:14:vehicle}).
+
+\paragraph{Throttle.} The throttle changes the size of the thrust, which sets the vertical deceleration and, in the cascade, the magnitude of the commanded thrust vector. The 40\% minimum matters: as computed above, three engines at minimum throttle already hold the booster's weight near the catch \tagM. The throttle cannot make the booster descend faster; only engine shutdown or gimbal can. Engine throttle response is not instantaneous either; Chapter~\ref{ch:16} will model it as a lag \tagA.
+
+\paragraph{Differential throttle.} With several engines away from the axis, throttling one side up and the other side down also makes torque, without side force. \Cref{sec:14:allocation} shows when this helps.
+
+% ----------------------------------------------------------------------------
+\section{Grid-fin control}
+\label{sec:14:fins}
+
+The main point: grid fins are powerful when the air is dense and fast, and useless when it is not.
+
+A grid fin is a lattice of small cells, like a waffle. It is short in span, so it folds flat against the body and needs little hinge torque, and it keeps working at large angles. Falcon~9 uses four, first in aluminium and since 2017 in cast titanium, moved by a closed-loop hydraulic system \tagE~\cite{sfn2017fins}. Super Heavy Block~3 uses three larger, electrically actuated steel fins, which also carry the catch points \tagE~\cite{wiki_superheavy}. A known weakness: at transonic speeds (from about Mach~0.8 for the fins tested in \cite{hiroshima2004}) the flow in each cell can \emph{choke}, and the fin loses part of its normal force \tagE~\cite{hiroshima2004}.
+
+A fin makes a normal force $q\,S\,C_{N_\alpha}\alpha$, where $q = \tfrac12\rho v^2$ is the dynamic pressure, $S$ the fin area, $C_{N_\alpha}$ its force slope and $\alpha$ its angle. Its torque about the centre of mass is that force times the lever arm. Fin torque is therefore proportional to $q$: large during the fast fall through dense air, almost zero at the top of the trajectory and again when the booster slows to a hover. We use $S = \SI{20}{m^2}$ per fin, $C_{N_\alpha} = 2$ per radian, a $20^\circ$ deflection limit, two fins acting in pitch, and a 40\% transonic loss \tagA; no public data exist for Super Heavy's fins.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.75\textwidth]{fig14_authority}
+  \caption{Largest pitch torque from each actuator along an illustrative engines-first descent \tagM. The engine bars are drawn only in the landing burn (below \SI{1.5}{km}).}
+  \label{fig:14:authority}
+\end{figure}
+
+\Cref{fig:14:authority} follows a simple drag-only fall from \SI{40}{km} at \SI{900}{m/s} \tagA. Dynamic pressure peaks at \SI{\NcqMax}{kPa} near Mach~\NcmachQmax, \SI{\NchQmax}{km} up, where the fins can make up to \SI{\NcfinMax}{MN.m} \tagM. That is more than the 13 gimballed engines at 60\% throttle (\SI{\NcgimThirteen}{MN.m}) and far more than the three landing engines at hover (\SI{\NcgimThree}{MN.m}). At \SI{\NchTop}{km}, the fins still give \SI{\NcfinTop}{MN.m}.
+
+The conclusion is a hand-over: fins steer the fall, engines steer the burn. Near the catch, at low speed, fin authority drops towards zero, and the engines must do almost all the work. The profile here is illustrative only: it ends at \SI{\NcvBurn}{m/s}, faster than a real booster probably is when its landing burn starts, because it has no lift and no fin drag \tagA.
+
+% ----------------------------------------------------------------------------
+\section{Reaction control thrusters}
+\label{sec:14:rcs}
+
+The main point: thrusters are weak but work anywhere, so they are used only when nothing else can turn the vehicle.
+
+After stage separation, a booster is high above the dense air with its engines off. Only thrusters can turn it. Falcon~9 flips to fly tail first with ``pulses from cold gas thrusters'' \tagP~\cite{sfn2020booster}. Super Heavy uses cold-gas thrusters fed with leftover ullage gas from its tanks \tagE~\cite{wiki_superheavy}. With two thrusters of \SI{2}{kN} each at a \SI{43}{m} arm \tagA, the torque is \SI{\Ncrcs}{MN.m} \tagM, about a thousand times less than the fins at peak dynamic pressure, and a hundred times less than the three landing engines (\cref{fig:14:authority}). Thrusters are on--off devices, so they are usually fired in pulses whose average matches the torque command.
+
+% ----------------------------------------------------------------------------
+\section{Thrust allocation across many engines}
+\label{sec:14:allocation}
+
+The main point: when there are more actuators than things to control, a small optimization problem decides who does what, and it should respect the actuator limits rather than clip afterwards.
+
+\subsection{The allocation problem}
+The attitude loop asks for a \textbf{wrench}: an axial force and three torques (roll, pitch, yaw). Thirteen gimballed engines offer 39 inputs: each engine's axial thrust $u_i$ and two side forces $v_i, w_i$ from its gimbal. For engine $i$ at position $\mathbf r_i = (-l, y_i, z_i)$ from the centre of mass, the force is $\mathbf F_i = (u_i, v_i, w_i)$ and the torque $\mathbf r_i\times\mathbf F_i$. The total wrench is linear in the inputs:
+\begin{equation}
+  \begin{bmatrix}\mathbf F\\ \mathbf M\end{bmatrix} = \mathbf B\,\mathbf x,\qquad
+  \mathbf x = [u_1,\dots,u_n,\, v_1,\dots,v_n,\, w_1,\dots,w_n]^{\mathsf T}.
+\end{equation}
+The limits are also linear, if the gimbal limit is written for each axis:
+\begin{equation}
+  0.4\,T \le u_i \le T,\qquad |v_i| \le u_i\tan\delta_{\max},\qquad |w_i| \le u_i\tan\delta_{\max}.
+\end{equation}
+Allocation is surveyed in \cite{johansen2013}. Two common methods:
+\begin{itemize}[nosep]
+  \item \textbf{Pseudo-inverse and clip}: take the minimum-norm $\mathbf x$ that gives the wrench exactly, then clip each engine to its limits. Fast, but after clipping the wrench is no longer what was asked.
+  \item \textbf{Constrained least squares}: minimise the weighted wrench error subject to all limits. This is a convex QP (Chapter~\ref{ch:12}) and gives the best achievable wrench.
+\end{itemize}
+In both we weight side forces 20 times less than axial force and torques \tagA: a small side force barely moves a \SI{300}{t} booster, but a torque error tips it.
+
+\subsection{Example: the inner 13 engines}
+We place 3 engines on a \SI{1.4}{m} circle and 10 on a \SI{3.4}{m} circle \tagA, run all 13 at an average of 60\% throttle, and ask for an increasing pitch torque (\cref{fig:14:allocation}). For a moderate demand both methods deliver exactly what is asked: \SI{\NcpinvAt}{MN.m} and \SI{\NcqpAt}{MN.m} for a demand of 30 \tagM. The difference appears near the limit:
+\begin{itemize}[nosep]
+  \item the largest pitch torque possible at this thrust, found by a linear program, is \SI{\NcMyMax}{MN.m};
+  \item the QP reaches \SI{\NcqpSat}{MN.m} (it may trade a little axial force);
+  \item pseudo-inverse and clipping stop at \SI{\NcpinvSat}{MN.m}, about 10\% less, because clipping one engine is not compensated by the others.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.62\textwidth]{fig14_allocation}
+  \caption{Pitch torque delivered by 13 gimballed engines at 60\% average throttle versus the torque demanded \tagM.}
+  \label{fig:14:allocation}
+\end{figure}
+
+\begin{workedbox}[Example W1: an engine fails on the last three]
+Near the catch the booster flies on its three centre engines. One fails. Can the other two hold the booster still? Their combined thrust no longer passes through the centre of mass, so they make a torque, as in the engine-out example of Chapter~\ref{ch:10}. Solving the allocation QP for ``hover thrust, zero torque'' with two engines gives \tagM:
+\begin{itemize}[nosep]
+  \item each engine at \NceoThr\% throttle;
+  \item gimbal angles up to $\NceoGimbal^\circ$, to point both thrust lines through the centre of mass;
+  \item a leftover side force of \SI{\NceoSide}{kN}, which pushes the booster sideways at \SI{\NceoSideAcc}{m/s^2}.
+\end{itemize}
+So the attitude can be held, but the side force must be absorbed by guidance, and the throttle has little room left before its 100\% limit if the booster must also brake. Whether the catch is still possible is a question for Chapters~\ref{ch:17} and~\ref{ch:18}.
+\end{workedbox}
+
+% ----------------------------------------------------------------------------
+\section{Actuator saturation and rate limits}
+\label{sec:14:saturation}
+
+The main point: a controller designed for a linear actuator can behave badly, even unstably, when the actuator hits a limit.
+
+\Cref{fig:14:saturation} shows three effects, using the design of \cref{sec:14:attitude} and a constant disturbance from a \SI{0.10}{m} centre-of-mass offset \tagM.
+
+\paragraph{Large commands saturate the gimbal.} Even a 2$^\circ$ step command asks for $\NcsmallGimbal^\circ$ of gimbal at the first instant, because $K_p\,e$ is large. Real guidance therefore smooths its attitude commands; Chapter~\ref{ch:18} will rate-limit them.
+
+\paragraph{Integrator windup.} For a 20$^\circ$ command the gimbal sits at its $15^\circ$ limit for seconds. During that time the integral term keeps growing, because the error is still large. When the tilt finally arrives, the integrator is ``wound up'' and drives the vehicle far past the target: the overshoot is \NcnoawOS\% (\cref{fig:14:saturation}a, b). The standard fix is \textbf{anti-windup}: when the actuator is saturated, bleed the integrator back (here by back-calculation \cite{astrom_murray}). With it, the overshoot falls to \NcawOS\%.
+
+\paragraph{Rate limits can destabilise a loop.} A rate limit adds lag only when it is active, so a linear analysis does not see it. A faster design ($\omega_n = 3$\,rad/s) is well behaved with a $30^\circ$/s gimbal rate limit (residual oscillation $\NchiThirtyAmp^\circ$), but with $10^\circ$/s it falls into a growing oscillation that reaches about $\NchiTenAmp^\circ$ \tagM (\cref{fig:14:saturation}c). This is the classic rate-limit instability of flight control. The lesson for this thesis: the simulator must model actuator rate limits, and every controller must be tested with them.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig14_saturation}
+  \caption{(a, b) A 20$^\circ$ tilt command saturates the gimbal; without anti-windup (orange) the vehicle overshoots badly, with anti-windup (blue) it does not. (c) A fast design under a 10$^\circ$/s gimbal rate limit oscillates \tagM. Dotted: the command.}
+  \label{fig:14:saturation}
+\end{figure}
+
+\paragraph{What the later chapters take from here.} The simulator of Chapter~\ref{ch:16} uses: the PID attitude loop with anti-windup (designed here at $\omega_n = \Ncwn$\,rad/s and lowered to \SI{1.0}{rad/s} in Chapter~\ref{ch:16}), gimbal and throttle actuators with lag, position and rate limits, a \SI{30}{ms} loop delay, and the thrust allocator over the active engines. Grid fins are \emph{not} modelled in the simulator (Chapter~\ref{ch:16}): in the last \SI{25}{s} the booster is slow and the fins have little authority (\cref{sec:14:fins}). The margins above (\SI{\Ncgm}{dB}, $\Ncpm^\circ$) are for the \SI{1.5}{rad/s} design; we did not recompute them for the slower loop of Chapter~\ref{ch:16}.

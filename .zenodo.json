@@ -1,0 +1,18 @@
+{
+  "title": "Catching a Falling Rocket: The Physics, Engineering and Software of Reusable Launch Vehicles, with Convex-Optimization Guidance for Tower-Caught Boosters",
+  "upload_type": "publication",
+  "publication_type": "report",
+  "language": "eng",
+  "creators": [
+    {"name": "Virani, Ankita", "affiliation": "University of Colorado Boulder", "orcid": "0009-0007-5790-3680"},
+    {"name": "Kapadiya, Mohit", "affiliation": "TOTM Labs"}
+  ],
+  "description": "<p>This independent technical thesis asks one question: under realistic uncertainty, which guidance approach most reliably delivers a large reusable booster into a tower-catch capture envelope, and at what propellant and computational cost?</p><p>We build an open six-degree-of-freedom simulator of a Super Heavy-class booster, derive a catch envelope from the public catch geometry, and compare three guidance laws: a tuned classical law (C), a 3-DoF convex model predictive controller aiming at a position-and-velocity box (B), and 6-DoF successive-convexification guidance that enforces the full envelope (S). The hypotheses, catch definition, dispersions, seeds and analysis were pre-registered before the laws existed.</p><p>In 1000 paired test flights, S caught 63.4 % of boosters, C 47.5 % and B 33.7 %; S exceeded C by 15.9 percentage points (97.5 % interval 11.9 to 20.0) and B by 29.7 points, so both pre-registered hypotheses are supported. Exploratory tests qualify this: when S's plans take effect after a realistic computation delay its lead shrinks (8.8 points at 0.15 s on all 1000 seeds) and disappears at 0.6 s, and the lead is gone at a steady 10 m/s wind and reversed at 15 m/s. All results hold for an assumed vehicle and envelope.</p><p>The thesis also develops the physics, propulsion, flight in space, aerodynamics, navigation, guidance, control, optimization and flight software from first principles, using Falcon 9, Falcon Heavy, Dragon and Starship as case studies. The archive contains the thesis PDF, the LaTeX sources, and all code, data and logs needed to regenerate every number and figure.</p>",
+  "keywords": ["reusable launch vehicles", "powered descent guidance", "convex optimization", "successive convexification", "tower catch", "Super Heavy", "Monte Carlo evaluation", "pre-registration", "flight software", "GNC"],
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "related_identifiers": [
+    {"identifier": "https://github.com/codebyankita/Rocket-Thesis", "relation": "isSupplementedBy", "resource_type": "software"}
+  ],
+  "notes": "Thesis text, figures and documentation: CC BY 4.0. Code: MIT."
+}

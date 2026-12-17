@@ -1,0 +1,62 @@
+%% ============================================================================
+%% Chapter 24: Limitations and Future Work
+%% Label: Core. Writing phase: 2.
+%% ============================================================================
+
+\chapter{Limitations and Future Work}
+\label{ch:24}
+\chapterstatus{Core}{2}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+A flight simulator is like a map: useful because it leaves things out, dangerous if you forget what it leaves out. This chapter lists what the thesis's simulator and comparison leave out, which conclusions could change if those things were added, and what only real flight data could settle. It ends with the research we think is most worth doing next.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The result of Chapter~\ref{ch:19} holds for the model of Chapters~\ref{ch:16} to~\ref{ch:18}, not for the real booster. Stating where the model is weak is part of the result.
+
+% ----------------------------------------------------------------------------
+\section{Model limits}
+\label{sec:24:model}
+
+The limits are grouped by how much they could change the comparison between the three guidance laws \tagA.
+
+\paragraph{The vehicle is ``Super Heavy-class'', not Super Heavy.} Size, engine count and engine thrust follow public estimates; mass, inertia, the position of the centre of mass, the engine layout radius and the catch-pin position are assumptions (Appendix~\ref{app:B}). A different mass or inertia changes how much control authority each law has near the end. All three laws share the same vehicle, so the comparison is less sensitive to this than the absolute catch rates are.
+
+\paragraph{Rigid body, no propellant slosh, no bending.} The simulator treats the booster as one rigid body whose mass decreases (Chapter~\ref{ch:10}). A real booster has liquid moving in its tanks and a long body that bends. Both add slow oscillations that the attitude loop must not excite. A law that commands faster attitude changes, such as law S, which flies its own planned attitude (Chapter~\ref{ch:18}), could be hurt more by these effects than laws that only steer the centre of mass.
+
+\paragraph{Engines.} Each engine has a first-order throttle lag, gimbal limits and a fixed delay (Chapter~\ref{ch:14}). There are no start-up or shut-down transients, no combustion instability, no thrust misalignment beyond the dispersed thrust scale, and no engine failures in the main campaign. An engine failure in the three-engine phase is often unrecoverable in the simplified demo (Chapter~\ref{ch:20}); its effect on the full comparison is not studied.
+
+\paragraph{Air and the tower.} Wind is a steady speed plus Ornstein--Uhlenbeck gusts, with drag from assumed coefficients (Chapter~\ref{ch:05}). The tower itself has no aerodynamic effect: no wind shadow, no recirculation of the engine plumes off the tower and the ground, and no ground effect on thrust. These effects act exactly where the catch happens and would hit all three laws, but not necessarily equally.
+
+\paragraph{The catch.} The envelope of Chapter~\ref{ch:17} is derived from public descriptions of the catch and from assumed dimensions. It treats the arms as fixed during the approach and closing as a timed event, judges the catch on the state at the trigger time, and does not simulate contact, sliding on the bumpers or the shock absorbers. Six secondary conditions of Chapter~\ref{ch:19} change one envelope dimension each (stabilizer-pin range, shock-absorber stroke, arm closing time, each low and high); the other dimensions were not varied.
+
+\paragraph{Navigation.} The main campaign uses carrier-phase (RTK) satellite navigation with a radar altimeter, fused by the 18-state filter (Chapters~\ref{ch:11} and~\ref{ch:16}). Its error at the catch is centimetres. Whether the real vehicle has navigation this good is not public. The standard-GPS condition of Chapter~\ref{ch:19} shows the effect of metre-level errors; vision or tower-based relative navigation was not modelled.
+
+\paragraph{The comparison itself.} The three laws were designed and tuned by the same authors with the same tuning budget (Chapter~\ref{ch:18}), but design effort is never exactly equal: the classical law has decades of practice behind it, and each optimisation-based law has many more choices that a different designer would make differently. Tuning used 200 seeds and 30 configurations per law (up to 42 counting early debugging runs, Chapter~\ref{ch:18}); a larger search could change the ranking where differences are small. Finally, all results come from one simulator. A second, independent simulator would show which conclusions depend on modelling choices.
+
+\section{What only flight data could confirm}
+\label{sec:24:flight}
+
+Some questions cannot be answered in simulation at all \tagA:
+\begin{itemize}
+  \item the real catch envelope: how far off centre, how fast and how tilted a booster can be and still be held, which only the operator knows from its catches and its design data;
+  \item the wind and turbulence close to the tower during the last seconds, measured on catch days;
+  \item the real navigation performance at the tower, including multipath from the tower's steel;
+  \item the slosh and bending modes of a nearly empty booster on three engines;
+  \item how often an engine fails or under-performs in the landing burn, which the Starship flight record (Appendix~\ref{app:C}) suggests is not rare.
+\end{itemize}
+Each of these could be fed back into the simulator, and the pre-registered campaign could then be rerun unchanged. That is one reason the campaign code and the analysis are public.
+
+\section{Future work: learned guidance with safety guarantees, ship catch, sensor-fusion attacks and defences}
+\label{sec:24:future}
+
+\paragraph{A robust catch envelope.} The envelope of Chapter~\ref{ch:17} is the set of states from which the catch succeeds with the true state. The trigger then acts on the estimate with a fixed margin. A better approach would shrink the envelope by the navigation and wind uncertainty in a principled way, using set-based methods developed for lunar and other precision landing under navigation uncertainty \cite{lishkova2024,kamath2025}. The literature search of Chapter~\ref{ch:17} found nobody doing this for a tower catch \tagA.
+
+\paragraph{Learned guidance with safety guarantees.} One of the open-source catch simulators trains a neural-network policy by imitating a convex controller and reports success rates that vary strongly with wind \cite{muzenitov2026} \tagE. A learned policy is fast to evaluate, but it gives no guarantee that it stays inside the envelope. A natural next step is to wrap such a policy in a safety filter: let it fly, but check each command against a convex problem that guarantees the envelope can still be reached, and override it when it cannot \tagA.
+
+\paragraph{The ship catch.} Chapter~\ref{ch:21} showed that a tonne saved on the upper stage is worth about eight tonnes on the booster, and Chapter~\ref{ch:22} that catching the ship is harder: it comes from orbit, with little propellant left. The envelope method of Chapter~\ref{ch:17} and the comparison method of Chapter~\ref{ch:19} would transfer directly; the vehicle model would not.
+
+\paragraph{Attacks on sensor fusion, and defences.} The catch depends on centimetre-level navigation near a fixed, known site, at a known time. That makes it a target for deliberate interference: jamming or spoofing satellite navigation, or feeding a false altimeter reading, could move the booster's estimate without moving the booster, so that the trigger closes the arms on a state that only looks right (Chapter~\ref{ch:18}). The voting and analytic-redundancy experiment of Chapter~\ref{ch:15} shows the basic defence: compare independent sources and a physical model, and refuse to act when they disagree. A systematic study would model an attacker who knows the filter and asks how large a spoofed error can be hidden inside the filter's own tests while still causing a miss, and how the trigger should become more cautious when the sources disagree \tagA. We found no published work on this for tower catches \tagA.
+
+\paragraph{A fast 6-DoF planner.} The most important practical follow-up of Chapter~\ref{ch:19} is to make S re-plan within about a tenth of a second: code-generated solvers, a shorter horizon near the end, and a simulator that charges each plan its real computation time. The exploratory delay test shows that S's advantage depends on it, and the faster-S test shows that simply cutting iterations is not the answer: it made S four times faster but cost catches (Chapter~\ref{ch:19}). A second follow-up is S in strong wind. Making its planning limits soft removed most of its failed solves at \SI{15}{m/s} but did not raise its catch rate; on development seeds, re-planning closer to the catch did (Chapter~\ref{ch:19}). A shorter freeze, tuned with the same budget as before and tested on fresh seeds, is the natural next step.
+
+\paragraph{Hardware and code generation.} Chapter~\ref{ch:20} timed the guidance on a cloud computer only. Code-generated solvers on an embedded processor, with hardware-in-the-loop tests, would show whether the optimisation-based laws meet real-time limits on flight-like hardware \cite{mattingley2012}.

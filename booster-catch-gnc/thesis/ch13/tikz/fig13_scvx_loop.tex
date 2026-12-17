@@ -1,0 +1,16 @@
+% Figure 13.2: the successive convexification loop.
+\begin{tikzpicture}[>=Stealth, font=\small, node distance=0.55cm and 0.7cm,
+  box/.style={draw, thick, rounded corners=3pt, align=center, minimum height=1.0cm, text width=3.1cm, fill=gray!6}]
+  \node[box] (init) {Initial guess\\straight line, $\sigma^0 = t_{f,\text{guess}}$};
+  \node[box, right=of init] (lin) {Linearise dynamics\\and $T_{\min}$ about the\\last trajectory};
+  \node[box, right=of lin] (disc) {Discretise exactly\\(first-order hold, $K$ nodes)};
+  \node[box, below=of disc] (socp) {Solve one SOCP\\with virtual control $\nu$\\and trust region};
+  \node[box, left=of socp] (check) {Converged?\\$\|\Delta\|\le\Delta_{\text{tol}}$,\\$\|\nu\|_1\le\nu_{\text{tol}}$};
+  \node[box, left=of check, fill=green!8] (done) {Trajectory, $t_f$,\\thrust profile};
+  \draw[->, thick] (init) -- (lin);
+  \draw[->, thick] (lin) -- (disc);
+  \draw[->, thick] (disc) -- (socp);
+  \draw[->, thick] (socp) -- (check);
+  \draw[->, thick] (check) -- node[above, font=\footnotesize] {yes} (done);
+  \draw[->, thick] (check.north) -- node[right, font=\footnotesize] {no: new reference} (lin.south);
+\end{tikzpicture}

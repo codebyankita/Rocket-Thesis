@@ -1,0 +1,307 @@
+%% ============================================================================
+%% Chapter 11: Navigation and State Estimation
+%% Label: Core. Writing phase: 1.
+%% Code: nav/imu.py, nav/drift.py, nav/kalman.py, nav/ins_gnss.py;
+%% thesis/ch11/figures/make_ch11.py. Macros: ch11_numbers.tex (prefix \Nn).
+%% ============================================================================
+\input{ch11/ch11_numbers}
+
+\chapter{Navigation and State Estimation}
+\label{ch:11}
+\chapterstatus{Core}{1}{Draft v0.1 (2026-10-27)}
+
+\begin{plainbox}
+Walk across a dark room by counting your steps. After a few steps you are still close to where you think you are; after fifty steps you may hit a wall. This is \emph{dead reckoning}: you add up small movements, and every small mistake stays in the sum. Now someone switches on a lamp for a moment. You see where you really are and correct yourself. A rocket does the same thing: its \emph{inertial measurement unit} (IMU) counts the ``steps'', and satellite navigation (GNSS) is the lamp.
+
+A \emph{Kalman filter} is the rule that decides how much to trust each source. This chapter builds that rule, tests it, and then asks the question that matters for a tower catch: \emph{how large is the navigation error at the moment of the catch, and is it small enough?}
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The research question includes ``navigation uncertainties''. The guidance of \cref{ch:13} flies the vehicle using the \emph{estimated} state, not the true one, so the booster can never be placed more precisely than the navigation knows where it is. This chapter turns ``navigation uncertainty'' into numbers: an error model, with parameters in Appendix~\ref{app:B}, which the simulator (Chapter~\ref{ch:16}) and the Monte Carlo study (Chapter~\ref{ch:19}) will use.
+
+We use the frames of Chapter~\ref{ch:10}: a flat, non-rotating Up-East-North frame $\mathcal F_I$ with its origin at the catch point, and a body frame $\mathcal F_B$ whose $\mathbf b_x$ axis runs along the booster.
+
+% ----------------------------------------------------------------------------
+\section{Sensors: IMU, GNSS, radar altimeter, and their errors}
+\label{sec:11:sensors}
+
+The main point: every sensor reports the truth plus an error, and the \emph{type} of error decides how fast it hurts.
+
+\subsection{The IMU}
+An IMU contains three \textbf{accelerometers} and three \textbf{gyroscopes}. An accelerometer does not measure acceleration; it measures \textbf{specific force}, the non-gravitational force per unit mass:
+\begin{equation}
+  \mathbf f = \mathbf a - \mathbf g .
+  \label{eq:11:specific_force}
+\end{equation}
+A booster in free fall reads $\mathbf f \approx 0$ (apart from drag); a booster hovering on its engines reads $\mathbf f = -\mathbf g$, which is $g$ pointing up. The IMU therefore needs a gravity model to recover $\mathbf a$. Gyroscopes measure the body angular rate $\boldsymbol\omega_B$.
+
+We model each sensor axis as \tagM
+\begin{equation}
+  \tilde y = y + b_0 + b_{\mathrm{GM}}(t) + n(t),
+  \label{eq:11:sensor_model}
+\end{equation}
+where:
+\begin{itemize}[nosep]
+  \item $b_0$ is the \textbf{turn-on bias}, a constant that is different each time the IMU is switched on;
+  \item $b_{\mathrm{GM}}$ is the \textbf{bias instability}, a slow wander, here a first-order Gauss-Markov process with correlation time \SI{300}{s} \tagA;
+  \item $n$ is \textbf{white noise}. Integrated once, it becomes a random walk, so its size is quoted as \emph{angle random walk} (ARW, $^\circ/\sqrt{\mathrm h}$) for gyros and \emph{velocity random walk} (VRW, $\mathrm{m/s}/\sqrt{\mathrm h}$) for accelerometers.
+\end{itemize}
+Real IMUs also have scale-factor errors, misalignment between axes, and sensitivity to vibration. We leave them out in this chapter and list them among the limitations of this chapter in the repository (\texttt{docs/ch11\_reviewer2.md}).
+
+IMUs are sold in \emph{grades}. \Cref{tab:11:imu} shows the three we use. The tactical grade is a real product; the other two are representative values inside the ranges of a recent review \cite{elsheimy2020}.
+
+\begin{table}[t]
+\centering\small
+\caption{IMU grades used in this chapter (1$\sigma$).}
+\label{tab:11:imu}
+\begin{tabular}{@{}lrrrrl@{}}
+\toprule
+Grade & Gyro bias & Gyro ARW & Accel.\ bias & Accel.\ VRW & Label \\
+ & ($^\circ$/h) & ($^\circ/\sqrt{\mathrm h}$) & (mg) & (m/s$/\sqrt{\mathrm h}$) & \\
+\midrule
+Navigation & 0.01 & 0.002 & 0.05 & 0.002 & \tagA~\cite{elsheimy2020} \\
+Tactical (HG1700) & 1.0 & 0.125 & 1.0 & 0.02 & \tagP~\cite{novatel_hg1700} \\
+Consumer MEMS & 360 & 0.3 & 10 & 0.1 & \tagE\ gyro bias; rest \tagA \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Measuring IMU noise: the Allan deviation.} How do we find the numbers in \cref{tab:11:imu}? Leave the IMU still for hours, average its output over windows of length $\tau$, and look at how much consecutive averages differ. This is the \textbf{Allan deviation} \cite{hou2004}. On a log-log plot, white noise falls with slope $-1/2$ (averaging longer removes more of it), and the curve flattens where bias instability takes over (\cref{fig:11:allan}). Our simulated HG1700-class gyro, generated with ARW $=\NnarwIn^\circ/\sqrt{\mathrm h}$, gives back $\NnarwOut^\circ/\sqrt{\mathrm h}$ from the curve at $\tau = \SI{1}{s}$ \tagM, and the curve's floor is $\NnbiMin^\circ$/h near $\tau \approx \SI{\NnbiTau}{s}$. That floor is close to, but not equal to, the $\NnbiIn^\circ$/h we put in, because a Gauss-Markov process makes a hump, not a perfectly flat bottom. A unit test checks the ARW recovery.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.62\textwidth]{fig11_allan}
+  \caption{Allan deviation of a simulated tactical-grade gyro, two-hour static record \tagM. The dashed line is the input angle random walk.}
+  \label{fig:11:allan}
+\end{figure}
+
+\subsection{GNSS}
+Satellite navigation (GPS, Galileo, BeiDou, GLONASS) gives position and velocity directly, with errors that do not grow with time. Two levels matter here:
+\begin{itemize}[nosep]
+  \item \textbf{Standard GPS.} The official accuracy standard is at most \SI{8}{m} horizontal and \SI{13}{m} vertical, 95\% of the time, as a global average \tagP~\cite{gps_sps2020}. Per axis this is about \SI{\NnspsSigH}{m} and \SI{\NnspsSigV}{m} (1$\sigma$).
+  \item \textbf{RTK (real-time kinematic).} A base station at a known point sends corrections. A typical receiver specifies \SI{1}{cm} $+$ 1\,ppm of the distance to the base (RMS), velocity better than \SI{0.03}{m/s}, at up to \SI{100}{Hz} \tagP~\cite{novatel_oem7720}. With the base at the tower, \SI{1.5}{km} away, this is \SI{\NnrtkSigma}{cm}.
+\end{itemize}
+GNSS errors are \emph{not} white noise: atmospheric delays and reflections (multipath) change over seconds to minutes. This matters a great deal in \cref{sec:11:budget}.
+
+\subsection{The radar altimeter}
+A radar altimeter measures height above the ground. Typical civil units are within $\pm$1.5 to \SI{3}{ft} below \SI{100}{ft} and $\pm$2 to 3\% from 100 to \SI{500}{ft}, with updates at 10 to \SI{60}{Hz} \tagP~\cite{frick2021}. We read the $\pm$ figures as 2$\sigma$ \tagA, so $\sigma = \max(\SI{0.23}{m}, 1\%\ \text{of height})$.
+
+\subsection{What is public about real boosters}
+For Falcon~9, Blackmore reports landing dispersions of ``10 meters or better for a drone ship touchdown'' and ``30 meters or better for a landing at Cape Canaveral'' \tagP~\cite{blackmore2017}, and notes that GPS is ``a great asset for Earth landing''. We found no public description of the navigation sensors of Super Heavy, or of how it measures its position relative to the tower. In this thesis we therefore \emph{assume} a tactical-grade IMU, RTK GNSS with the base station at the tower, and a radar altimeter \tagA. Chapter~\ref{ch:19} varies these assumptions.
+
+% ----------------------------------------------------------------------------
+\section{Dead reckoning and drift}
+\label{sec:11:drift}
+
+The main point: an IMU alone drifts, and the drift grows with a power of time: $t^2$ for an accelerometer bias, $t^3$ for a gyro bias.
+
+Consider one horizontal axis during a landing burn, when the thrust gives a specific force $f \approx g$ pointing up. Two errors build up \tagM:
+\begin{align}
+  \delta\dot v &= b_a + n_a + f\,\delta\theta, \label{eq:11:drift_v}\\
+  \delta\dot\theta &= b_g + n_g . \label{eq:11:drift_th}
+\end{align}
+The first line says that an accelerometer bias $b_a$ is integrated twice into position. The last term says something less obvious: if the vehicle believes it is vertical but is in fact tilted by $\delta\theta$, a part $f\,\delta\theta$ of the thrust pushes it sideways without the navigation knowing. A gyro bias $b_g$ makes $\delta\theta$ grow linearly, so the position error grows as $t^3$. Integrating with constant biases and white noise of densities $N_a$, $N_g$ gives the 1$\sigma$ position error
+\begin{equation}
+  \sigma_p^2(t) = \Big(\tfrac12 b_a t^2\Big)^2 + \Big(\tfrac16 f\,b_g t^3\Big)^2 + \tfrac13 N_a^2 t^3 + \tfrac1{20} f^2 N_g^2 t^5 .
+  \label{eq:11:drift}
+\end{equation}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.62\textwidth]{fig11_drift}
+  \caption{Dead-reckoning drift for three IMU grades with $f = g$ \tagM. Lines: \cref{eq:11:drift}. Dots: Monte Carlo of \cref{eq:11:drift_v,eq:11:drift_th}.}
+  \label{fig:11:drift}
+\end{figure}
+
+\begin{workedbox}[Example W1: one minute with only the IMU]
+A tactical-grade IMU (\cref{tab:11:imu}) navigates alone for \SI{60}{s} of thrusting flight. \Cref{eq:11:drift} gives the four terms \tagM:
+\begin{itemize}[nosep]
+  \item accelerometer bias: \SI{\NntacAccBias}{m};
+  \item gyro bias: \SI{\NntacGyroBias}{m};
+  \item accelerometer noise: \SI{\NntacAccNoise}{m};
+  \item gyro noise: \SI{\NntacGyroNoise}{m}.
+\end{itemize}
+The total is \SI{\NndriftTac}{m}; a Monte Carlo with 2000 runs gives \SI{\NntacMC}{m}. For one minute the 1\,mg accelerometer bias dominates. The same minute costs \SI{\NndriftNav}{m} with a navigation-grade IMU and \SI{\NndriftCon}{m} with a consumer MEMS unit (\cref{fig:11:drift}). Over only \SI{10}{s}, the three grades drift \SI{\NndriftNavTen}{m}, \SI{\NndriftTacTen}{m} and \SI{\NndriftConTen}{m}.
+\end{workedbox}
+
+So an IMU alone cannot deliver a booster to within a metre of a catch point after a few minutes of flight. It needs regular position fixes. It is, however, excellent over a few seconds, and it measures what GNSS cannot: attitude and angular rate at a high rate. The two sensors complement each other, and the Kalman filter combines them.
+
+% ----------------------------------------------------------------------------
+\section{Kalman and extended Kalman filters}
+\label{sec:11:kf}
+
+The main point: a Kalman filter keeps an estimate \emph{and} a measure of how uncertain that estimate is, and uses the second to weigh every new measurement.
+
+\subsection{The linear Kalman filter}
+Kalman published the filter in 1960 \cite{kalman1960}. Engineers at NASA Ames turned it, within a few years, into a practical tool for aerospace navigation, including the extended form for nonlinear systems \cite{mcgee1985}. The filter tracks a state estimate $\hat{\mathbf x}$ and its covariance $\mathbf P$ (how uncertain each component is, and how the errors are related). It repeats two steps.
+
+\paragraph{Predict.} With a model $\mathbf x_{k+1} = \mathbf F\mathbf x_k + \mathbf B\mathbf u_k + \mathbf w_k$, where $\mathbf w_k$ is process noise with covariance $\mathbf Q$:
+\begin{equation}
+  \hat{\mathbf x}^- = \mathbf F\hat{\mathbf x} + \mathbf B\mathbf u, \qquad
+  \mathbf P^- = \mathbf F\mathbf P\mathbf F^{\mathsf T} + \mathbf Q .
+  \label{eq:11:predict}
+\end{equation}
+Uncertainty grows: the model is not perfect.
+
+\paragraph{Update.} A measurement $\mathbf z = \mathbf H\mathbf x + \mathbf v$ arrives, with noise covariance $\mathbf R$:
+\begin{align}
+  \mathbf y &= \mathbf z - \mathbf H\hat{\mathbf x}^-, \qquad \mathbf S = \mathbf H\mathbf P^-\mathbf H^{\mathsf T} + \mathbf R, \qquad \mathbf K = \mathbf P^-\mathbf H^{\mathsf T}\mathbf S^{-1}, \label{eq:11:gain}\\
+  \hat{\mathbf x} &= \hat{\mathbf x}^- + \mathbf K\mathbf y, \qquad
+  \mathbf P = (\mathbf I - \mathbf K\mathbf H)\mathbf P^-(\mathbf I - \mathbf K\mathbf H)^{\mathsf T} + \mathbf K\mathbf R\mathbf K^{\mathsf T}. \label{eq:11:update}
+\end{align}
+In words: $\mathbf y$, the \textbf{innovation}, is the surprise, the difference between what we measured and what we expected. The \textbf{gain} $\mathbf K$ decides how much of the surprise to believe. If the estimate is already precise ($\mathbf P$ small) and the sensor is noisy ($\mathbf R$ large), $\mathbf K$ is small and the estimate barely moves; in the opposite case the estimate jumps to the measurement. The covariance update in \cref{eq:11:update} is the \textbf{Joseph form}. It is algebraically equal to the shorter $(\mathbf I - \mathbf K\mathbf H)\mathbf P^-$ but stays symmetric and positive definite under rounding, which matters in flight software.
+
+\subsection{Example: a falling booster with a radar altimeter}
+Take a vertical landing burn: start at \SI{\NnkfHzero}{m}, descending at \SI{\NnkfVzero}{m/s}, with a constant net deceleration of \SI{\NnkfA}{m/s^2}, so the burn lasts \SI{\NnkfT}{s} \tagA. The state is height, vertical speed and accelerometer bias, $\mathbf x = [h, v, b_a]^{\mathsf T}$. The accelerometer drives the prediction at \SI{100}{Hz}; the radar altimeter updates at \SI{20}{Hz}. The prediction model is
+\begin{equation}
+  h_{k+1} = h_k + v_k\Delta t + \tfrac12(\tilde f - g - b_a)\Delta t^2, \qquad
+  v_{k+1} = v_k + (\tilde f - g - b_a)\Delta t, \qquad b_{a,k+1} = b_{a,k}.
+\end{equation}
+\Cref{fig:11:kf1d} shows one run. At the end of the burn the filter knows its height to \SI{\NnkfHsig}{m} and its speed to \SI{\NnkfVsig}{m/s} (1$\sigma$) \tagM, because the altimeter becomes more precise near the ground. The accelerometer bias is only weakly observable in \SI{20}{s}: its uncertainty band shrinks slowly.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig11_kf1d}
+  \caption{One run of the 1-D filter \tagM. Lines: estimation error. Shaded: the filter's own $\pm3\sigma$.}
+  \label{fig:11:kf1d}
+\end{figure}
+
+\subsection{Is the filter telling the truth? Consistency checks}
+A filter can be wrong and confident at the same time. That is the most dangerous failure, because guidance trusts the covariance. The standard test is the \textbf{normalised estimation error squared}:
+\begin{equation}
+  \epsilon_k = (\mathbf x_k - \hat{\mathbf x}_k)^{\mathsf T}\mathbf P_k^{-1}(\mathbf x_k - \hat{\mathbf x}_k).
+\end{equation}
+If the filter is \emph{consistent}, $\epsilon_k$ follows a chi-square distribution with as many degrees of freedom as states, so its average over many Monte Carlo runs should stay in a known band. In flight the truth is unknown, so the same test is applied to the innovations (NIS, normalised innovation squared).
+
+\Cref{fig:11:nees} runs 100 Monte Carlo runs for four filters, testing the height and speed states \tagM:
+\begin{itemize}[nosep]
+  \item The correct filter stays inside the 95\% band [\NnneesLo, \NnneesHi] at \NnneesTuned\% of time steps. With two other sets of 100 random seeds this is 99.5\% and 88\%, and the NEES averaged over time is 2.06 to 2.22 against the ideal 2.0: the filter is very slightly optimistic.
+  \item A filter that leaves the accelerometer bias out of its model stays consistent here (median \NnneesNobias). A 1\,mg bias is too small to matter when the altimeter corrects 20 times per second. A model error only matters if the sensors cannot hide it.
+  \item A filter that thinks the altimeter is 10 times more precise than it is (R 100 times too small) has median NEES \NnneesSmallr: it is overconfident by a factor of about 10 in standard deviation.
+  \item A filter with $\mathbf Q$ and $\mathbf P_0$ $10^4$ times too small has median \NnneesSmallq: it ignores the measurements almost completely.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\textwidth]{fig11_nees}
+  \caption{Average NEES over 100 runs for a correct and three mistuned filters \tagM. Grey band: where a consistent filter's average lies with 95\% probability.}
+  \label{fig:11:nees}
+\end{figure}
+
+\subsection{The extended Kalman filter, and why attitude needs an error state}
+Real dynamics are nonlinear. The \textbf{extended Kalman filter} (EKF) linearises them about the current estimate: $\mathbf F$ and $\mathbf H$ become Jacobians, evaluated at every step \cite{mcgee1985}. This works when the errors are small enough for the linearisation to hold.
+
+Attitude adds a difficulty. The quaternion $q$ has four numbers but only three degrees of freedom, because $\|q\|=1$ (Chapter~\ref{ch:10}). A $4\times4$ covariance on $q$ is singular, and adding a correction $\delta q$ breaks the unit norm. The common solution is the \textbf{multiplicative} or \textbf{error-state} EKF \cite{markley2002,sola2017}: keep the full quaternion as the \emph{nominal} estimate $\hat q$, and let the filter estimate only a small three-component rotation error $\delta\boldsymbol\theta$,
+\begin{equation}
+  q = \hat q \otimes \delta q(\delta\boldsymbol\theta), \qquad \delta q \approx \begin{bmatrix} 1 \\ \tfrac12\delta\boldsymbol\theta \end{bmatrix}.
+\end{equation}
+After each update the error is folded into the nominal quaternion and reset to zero. The error is always small, so the linearisation is always good.
+
+% ----------------------------------------------------------------------------
+\section{IMU and GNSS fusion}
+\label{sec:11:fusion}
+
+The main point: the IMU carries the state forward between GNSS fixes, and the GNSS fixes stop the IMU from drifting and also teach the filter the IMU's biases.
+
+\subsection{The loosely coupled error-state filter}
+In a \textbf{loosely coupled} design the GNSS receiver computes its own position and velocity, and the filter uses those as measurements (\cref{fig:11:loosely}). (A \emph{tightly coupled} design uses the raw satellite ranges instead. It works with fewer satellites but is more complex; we do not need it here.)
+
+\begin{figure}[t]
+  \centering
+  \resizebox{0.95\textwidth}{!}{\input{ch11/tikz/fig11_loosely}}
+  \caption{Loosely coupled IMU and GNSS navigation with an error-state Kalman filter.}
+  \label{fig:11:loosely}
+\end{figure}
+
+The nominal state is propagated with the measured specific force and rate, after removing the estimated biases:
+\begin{equation}
+  \dot{\hat{\mathbf p}} = \hat{\mathbf v}, \qquad
+  \dot{\hat{\mathbf v}} = C_{I/B}(\hat q)(\tilde{\mathbf f}_B - \hat{\mathbf b}_a) + \mathbf g_I, \qquad
+  \dot{\hat q} = \tfrac12\,\hat q \otimes \begin{bmatrix} 0 \\ \tilde{\boldsymbol\omega}_B - \hat{\mathbf b}_g \end{bmatrix}.
+\end{equation}
+The 15-component error state $\delta\mathbf x = [\delta\mathbf p, \delta\mathbf v, \delta\boldsymbol\theta, \delta\mathbf b_a, \delta\mathbf b_g]$ obeys the linear equations \cite{sola2017}
+\begin{equation}
+\begin{aligned}
+  \delta\dot{\mathbf p} &= \delta\mathbf v, &
+  \delta\dot{\mathbf v} &= -C_{I/B}\,[\mathbf f_B]_\times\,\delta\boldsymbol\theta - C_{I/B}\,\delta\mathbf b_a - C_{I/B}\,\mathbf n_a, \\
+  \delta\dot{\boldsymbol\theta} &= -[\boldsymbol\omega_B]_\times\,\delta\boldsymbol\theta - \delta\mathbf b_g - \mathbf n_g, &
+  \delta\dot{\mathbf b}_a &= \mathbf w_a, \qquad \delta\dot{\mathbf b}_g = \mathbf w_g .
+\end{aligned}
+\label{eq:11:eskf}
+\end{equation}
+These are the 3-D version of \cref{eq:11:drift_v,eq:11:drift_th}: the term $[\mathbf f_B]_\times\delta\boldsymbol\theta$ is the tilt error leaking thrust sideways. GNSS position and velocity, and the altimeter height, are linear measurements of $\delta\mathbf p$ and $\delta\mathbf v$.
+
+\subsection{The test case}
+The truth is the last \SI{\NntrajT}{s} of a landing burn: it starts \SI{\NntrajH}{m} above and \SI{\NntrajX}{m} to the side of the catch point and ends there at rest. The path is a smooth polynomial; the booster's long axis follows the thrust direction and tilts at most \NntrajTilt$^\circ$ \tagA. The filter starts with errors of \SI{2}{m}, \SI{0.2}{m/s} and $0.5^\circ$ (1$\sigma$) \tagA. GNSS updates at \SI{10}{Hz} and the altimeter at \SI{20}{Hz} \tagA. Each case is run \Nnruns\ times \tagM. The truth is integrated with the same discrete equations as the filter, so that a test with all errors switched off gives zero estimation error (a unit test checks this).
+
+\paragraph{RTK and a tactical IMU.} \Cref{fig:11:eskf} shows the errors and the filter's own $3\sigma$ band. The errors stay inside the band, and at the catch the horizontal error is \SI{\NnbRtkH}{m} (3$\times$RMS) \tagM. The attitude error settles at \NnbRtkTilt$^\circ$ (3$\times$RMS): GNSS has no attitude sensor, but the filter learns attitude because a tilt error makes the position drift sideways in a way GNSS can see (the $[\mathbf f_B]_\times$ term).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig11_eskf_rtk}
+  \caption{RTK GNSS plus a tactical IMU, 20 of \Nnruns\ runs \tagM. Dashed: the filter's mean $\pm3\sigma$.}
+  \label{fig:11:eskf}
+\end{figure}
+
+\paragraph{Losing GNSS near the ground.} Near the tower, satellite signals can be blocked or reflected by the steel structure, and the engine plume may disturb the antenna. We found no public data on this for a tower catch, so we treat it as a \emph{stress test}: no GNSS in the last \SI{10}{s} \tagA. \Cref{fig:11:outage} shows the result. With the tactical IMU the horizontal error at the catch grows to \SI{\NnbRtkoutH}{m}; with a consumer IMU to \SI{\NnbConoutH}{m} (3$\times$RMS) \tagM. A radar altimeter cuts the \emph{vertical} error with the consumer IMU from \SI{\NnbConoutV}{m} to \SI{\NnbConoutaltV}{m}, but cannot help horizontally, because it only measures height.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig11_outage}
+  \caption{Navigation error in the last \SI{15}{s} with no GNSS in the final \SI{10}{s} (grey) \tagM.}
+  \label{fig:11:outage}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\section{Error budget: from estimation error to catch error}
+\label{sec:11:budget}
+
+The main point: the catch error is at least the navigation error, so the navigation error must be a small fraction of the catch envelope.
+
+The booster reaches the catch point with an error made of two parts:
+\begin{equation}
+  \mathbf x_{\text{true}}(t_c) - \mathbf x_{\text{target}} =
+  \underbrace{\big(\mathbf x_{\text{true}}(t_c) - \hat{\mathbf x}(t_c)\big)}_{\text{navigation error}} +
+  \underbrace{\big(\hat{\mathbf x}(t_c) - \mathbf x_{\text{target}}\big)}_{\text{guidance and control error}} .
+\end{equation}
+Even perfect guidance and control cannot remove the first part, because they only see $\hat{\mathbf x}$. If the two parts are independent, their variances add, so a navigation error that uses half of the envelope leaves only $\sqrt{1 - 0.5^2} \approx 87\%$ for guidance, control, wind and engine errors.
+
+How large is the envelope? SpaceX publishes no catch tolerance. The open-source catch simulators found in our literature search use 1\,m \cite{aidenn8_2026,catchsim2026} or 10\,m \cite{muzenitov2026} for position. Chapter~\ref{ch:17} will derive our own envelope from the catch geometry; here we compare with both values.
+
+\begin{table}[t]
+\centering\small
+\caption{Navigation error at the catch, 3$\times$RMS over \Nnruns\ runs \tagM. ``Filter'' is the filter's own 3$\sigma$ for the horizontal error.}
+\label{tab:11:budget}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Configuration & Horiz.\ (m) & Filter (m) & Vert.\ (m) & Speed (m/s) & Tilt ($^\circ$) \\
+\midrule
+GPS SPS, tactical IMU (white errors) & \NnbSpsH & \NnbSpsHsig & \NnbSpsV & \NnbSpsVel & \NnbSpsTilt \\
+GPS SPS, correlated errors ($\tau = \SI{300}{s}$) & \NnbSpscH & \NnbSpscHsig & \NnbSpscV & \NnbSpscVel & \NnbSpscTilt \\
+RTK, tactical IMU & \NnbRtkH & \NnbRtkHsig & \NnbRtkV & \NnbRtkVel & \NnbRtkTilt \\
+RTK, tactical, \SI{10}{s} outage & \NnbRtkoutH & \NnbRtkoutHsig & \NnbRtkoutV & \NnbRtkoutVel & \NnbRtkoutTilt \\
+RTK, consumer, \SI{10}{s} outage & \NnbConoutH & \NnbConoutHsig & \NnbConoutV & \NnbConoutVel & \NnbConoutTilt \\
+same, plus radar altimeter & \NnbConoutaltH & \NnbConoutaltHsig & \NnbConoutaltV & \NnbConoutaltVel & \NnbConoutaltTilt \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig11_budget}
+  \caption{Horizontal navigation error at the catch for each configuration, against the position tolerances used by public catch simulators \tagM.}
+  \label{fig:11:budget}
+\end{figure}
+
+\Cref{tab:11:budget} and \cref{fig:11:budget} lead to four conclusions \tagM:
+\begin{enumerate}
+  \item \textbf{RTK and a tactical IMU make navigation negligible}: \SI{\NnbRtkH}{m}, about 2\% of a 1\,m envelope.
+  \item \textbf{Standard GPS is not enough for a 1\,m catch.} With white errors the filter averages the noise down to \SI{\NnbSpsH}{m}. But real GPS errors are correlated over minutes; with a \SI{300}{s} correlation time \tagA\ the true error is \SI{\NnbSpscH}{m}, while the filter, which still assumes white noise, reports \SI{\NnbSpscHsig}{m}. It is overconfident by a factor of \NnspscRatio. This is the failure \cref{fig:11:nees} warned about, and it is the most important result of this chapter: \emph{a navigation filter that is wrong about its own errors makes the guidance aim with false precision}.
+  \item \textbf{A short GNSS outage uses up much of the envelope.} Ten seconds without GNSS costs \SI{\NnbRtkoutH}{m} with a tactical IMU and \SI{\NnbConoutH}{m} with a consumer IMU.
+  \item \textbf{What dominates.} For the consumer IMU with an outage, switching on one error source at a time gives 3$\times$RMS contributions of \SI{\NnsrcAccB}{m} from accelerometer bias (\NnsrcAccBPct\% of the variance), \SI{\NnsrcGnss}{m} from GNSS noise before the outage (\NnsrcGnssPct\%), \SI{\NnsrcGyroN}{m} from gyro noise (\NnsrcGyroNPct\%), \SI{\NnsrcGyroB}{m} from gyro bias (\NnsrcGyroBPct\%), \SI{\NnsrcAccN}{m} from accelerometer noise (\NnsrcAccNPct\%) and \SI{\NnsrcInit}{m} from the initial error (\NnsrcInitPct\%). GNSS noise matters even though the outage removes GNSS, because the biases the filter learns before the outage are only as good as the GNSS data they were learned from.
+\end{enumerate}
+
+\paragraph{What the later chapters take from here.} Chapter~\ref{ch:16} will use the ``RTK, tactical'' filter as the baseline navigation, with GNSS errors modelled as time-correlated. Chapter~\ref{ch:19} tests standard GPS as a secondary condition; GNSS outage and a lower IMU grade were not tested in the campaign (Chapter~\ref{ch:24}). The guidance then flies on $\hat{\mathbf x}$, never on the truth.
+
+\begin{whynotbox}[Why not use cameras or lidar to see the tower?]
+Relative sensors that measure the tower directly (cameras, lidar, radar beacons) would remove the GNSS question entirely, and terrain-relative navigation with cameras has been used for a Mars landing (Perseverance, 2021) \cite{jpl_lvs} \tagE. Whether Super Heavy uses anything like this is not public. We keep GNSS plus IMU because it is documented and enough for our purpose, and list relative sensing as future work.
+\end{whynotbox}

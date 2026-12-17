@@ -1,0 +1,112 @@
+% ============================================================================
+% Catching a Falling Rocket -- thesis master file
+% Authors: Ankita Virani and Mohit Kapadiya
+% Build: pdfLaTeX + BibTeX (Overleaf-ready). From the repo root: make thesis
+% Structure: tools/thesis_spec.py -> tools/make_skeleton.py -> structure.tex
+% ============================================================================
+\documentclass[11pt,a4paper,openany]{book}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{bm}
+\usepackage{siunitx}
+\sisetup{group-separator={,}, group-minimum-digits=4, per-mode=symbol, input-ignore={,}}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,longtable}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,shapes.geometric}
+\usepackage[most]{tcolorbox}
+\usepackage{enumitem}
+\usepackage{caption}
+\captionsetup{font=small, labelfont=bf}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small, columns=fullflexible, frame=single,
+        breaklines=true, language=Python, keywordstyle=\color{blue!60!black},
+        commentstyle=\color{gray}, showstringspaces=false}
+
+\hypersetup{pdftitle={Catching a Falling Rocket},
+            pdfauthor={Ankita Virani and Mohit Kapadiya}}
+
+% Figures live next to each chapter.
+\graphicspath{{ch02/figures/out/}{ch10/figures/out/}{ch11/figures/out/}{ch12/figures/out/}{ch13/figures/out/}{ch14/figures/out/}{ch16/figures/out/}{ch17/figures/out/}{ch03/figures/out/}{ch09/figures/out/}{ch05/figures/out/}{ch04/figures/out/}{ch08/figures/out/}{ch15/figures/out/}{ch06/figures/out/}{ch07/figures/out/}{ch21/figures/out/}{ch22/figures/out/}{ch23/figures/out/}{ch20/figures/out/}{ch18/figures/out/}{ch19/figures/out/}}
+
+% ---- Version -----------------------------------------------------------------
+\newcommand{\thesisversion}{final}
+\newcommand{\thesisdate}{November 2026}
+\newcommand{\thesisyear}{2026}
+
+% ---- Text elements used in every chapter ---------------------------------------
+% Chapter overview: an unboxed opening paragraph with a bold run-in heading.
+\newenvironment{plainbox}[1][]{\par\smallskip\noindent\textbf{Overview.}\enspace\ignorespaces}{\par\medskip}
+% Short question-and-answer asides: bold question as a run-in heading, no box.
+\newenvironment{whynotbox}[1][]{\par\medskip\noindent\textbf{#1}\enspace\ignorespaces}{\par\medskip}
+% Worked examples and derivations: a plain thin frame, black and grey only.
+\newtcolorbox{workedbox}[1][]{enhanced, breakable, sharp corners, boxrule=0.4pt,
+  colback=white, colframe=black!55, colbacktitle=black!6, coltitle=black,
+  fonttitle=\bfseries, title={#1}, left=6pt, right=6pt}
+
+% Chapter status line: label (Core/Supporting/Context), writing phase, status.
+% The working status line of each chapter is kept in the source but not printed.
+\newcommand{\chapterstatus}[3]{}
+% Marker for planned, not yet written, content.
+\newcommand{\planned}[1]{{\color{gray!65!black}\itshape [Planned\ifx\relax#1\relax\else. #1\fi]}\par}
+
+% ---- Claim labels (public / estimate / model / assumption) ------------------
+\newcommand{\tagP}{\textsuperscript{\textsf{\color{blue!60!black}[P]}}}
+\newcommand{\tagE}{\textsuperscript{\textsf{\color{orange!70!black}[E]}}}
+\newcommand{\tagM}{\textsuperscript{\textsf{\color{green!45!black}[M]}}}
+\newcommand{\tagA}{\textsuperscript{\textsf{\color{red!60!black}[A]}}}
+
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\Isp}{I_{\mathrm{sp}}}
+\newcommand{\mdot}{\dot m}
+
+% Chapter 19 results are used from Chapter 1 on (abstract, summary, introduction)
+\IfFileExists{ch19/ch19_numbers.tex}{\input{ch19/ch19_numbers}}{}
+\IfFileExists{ch19/ch19_explore_numbers.tex}{\input{ch19/ch19_explore_numbers}}{}
+\IfFileExists{ch19/ch19_fast_numbers.tex}{\input{ch19/ch19_fast_numbers}}{}
+\IfFileExists{ch19/ch19_wind_numbers.tex}{\input{ch19/ch19_wind_numbers}}{}
+\IfFileExists{ch19/ch19_review_numbers.tex}{\input{ch19/ch19_review_numbers}}{}
+\begin{document}
+
+% ---- Front matter ------------------------------------------------------------
+\frontmatter
+\input{frontmatter/titlepage}
+\input{frontmatter/abstract}
+\input{frontmatter/summary}
+\tableofcontents
+\listoffigures
+\listoftables
+\input{frontmatter/howtoread}
+\input{frontmatter/statements}
+\input{frontmatter/nomenclature}
+
+% ---- Main matter: Parts I to V, Chapters 1 to 25 -----------------------------
+\input{structure}
+
+% ---- Back matter ------------------------------------------------------------
+\backmatter
+\bibliographystyle{unsrturl}
+\bibliography{references}
+
+\appendix
+\renewcommand{\chaptername}{Appendix}
+\setcounter{chapter}{0}
+\makeatletter\@mainmattertrue\makeatother
+\input{appendices/appB}
+\input{appendices/appC}
+\input{appendices/appD}
+\input{appendices/appE}
+\input{appendices/appF}
+\input{appendices/appG}
+\input{appendices/appH}
+
+\end{document}

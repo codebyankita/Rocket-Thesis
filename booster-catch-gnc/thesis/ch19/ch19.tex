@@ -1,0 +1,209 @@
+%% ============================================================================
+%% Chapter 19: Evaluation under Uncertainty
+%% Label: Core. Writing phase: 1.
+%% Code: thesis/ch19/campaign.py (flights), thesis/ch19/figures/make_ch19.py (pre-registered analysis,
+%%       \Nq... macros, fig19_main, fig19_failures, ch19_secondary_rows.tex).
+%% ============================================================================
+% numbers: ch19_numbers.tex and ch19_explore_numbers.tex are read in main.tex
+
+\chapter{Evaluation under Uncertainty}
+\label{ch:19}
+\chapterstatus{Core}{1}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+To find out whether one archer is better than another, you do not watch one arrow each. You give both the same targets, in the same wind, many times, and you decide beforehand what ``better'' means and how sure you need to be. This chapter does that for the three guidance laws of Chapter~\ref{ch:18}. Each law flies the same 1000 simulated catches, with the same random wind, start errors and sensor errors. The rules for judging them were written down and frozen before any of these flights existed. The chapter then reports what happened, including where the favoured method did not do what we hoped.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} This is the test of the research question (Chapter~\ref{ch:01}). Everything before it builds the tools; everything after it interprets the answer.
+
+% ----------------------------------------------------------------------------
+\section{Dispersion model: wind, thrust, specific impulse, mass, sensor noise, actuator lag}
+\label{sec:19:disp}
+
+Every test flight starts \SI{25}{s} before the reference catch time, about \SI{1.2}{km} above the catch point, descending on the three centre engines (Chapter~\ref{ch:16}). From its seed, each flight draws the following values. Unless noted, all are independent and Gaussian with the stated standard deviation \tagA:
+\begin{itemize}
+  \item steady horizontal wind with speed uniform between 0 and \SI{10}{m/s} and a random direction, plus gusts on each axis (Gauss--Markov, \SI{1.5}{m/s}, time constant \SI{5}{s}, vertical part scaled by 0.3);
+  \item start position \SI{20}{m} per horizontal axis and \SI{10}{m} vertically, start velocity \SI{2}{m/s} per axis, start tilt \ang{1} per axis, roll \ang{1} and rate \SI{0.2}{\degree/s} per axis;
+  \item thrust of each engine \SI{1}{\percent}, specific impulse \SI{0.5}{\percent}, mass knowledge \SI{0.5}{\percent};
+  \item axial drag coefficient \SI{10}{\percent}, crossflow drag coefficient \SI{20}{\percent}, centre of pressure \SI{2}{m};
+  \item inertial sensor errors of the HG1700 class (Chapter~\ref{ch:11}) and RTK satellite-navigation errors with slowly varying parts (Chapter~\ref{ch:16}), fused by the 18-state filter.
+\end{itemize}
+The actuators (throttle lag, gimbal limits and rate, delay) are the Chapter~\ref{ch:16} values and are not dispersed. The full table is in the pre-registration, \texttt{docs/preregistration.md}, Section~4.
+
+\section{Monte Carlo design: pre-registered criteria and hypotheses, seeds, sample size, confidence intervals}
+\label{sec:19:design}
+
+\paragraph{Pre-registration.} The research question, hypotheses, catch definition, metrics, dispersions, seeds, sample size and analysis were written in \texttt{docs/preregistration.md} and frozen on 28~October 2026, before any of the three guidance laws existed. Its hash is recorded in the progress log. Later amendments are listed with dates at the end of that file. None of A1 to A7 was written after any test flight had been run. A8 to A10 record the exploratory analyses of \cref{sec:19:delay,sec:19:fast,sec:19:wind}, added after the results had been seen; they do not change the pre-registered analysis. They fix the tuning procedure (A1), the use of development seeds (A2), what ``differ only in guidance'' means (A3), the wind-sweep implementation (A4), a faster but numerically identical simulator (A5), the seeds and scoring of the secondary conditions (A6), and the decision not to write a separate paper (A7).
+
+\paragraph{The catch.} The arms start to close at the first control step between \SI{20}{s} and \SI{30}{s} that meets one condition: the \emph{estimated} state is inside the exact catch envelope of Chapter~\ref{ch:17}, with every margin at least \SI{5}{\percent}. The flight is a catch if the \emph{true} state at that instant is inside the envelope. If the trigger never fires, the flight is a miss. No flight is excluded for any reason, including solver failures.
+
+\paragraph{Seeds and common random numbers.} The test set is seeds 0 to 999. Each seed draws its world (wind, gusts, start state, vehicle dispersions) from one random stream and its sensor errors from a second. So on the same seed, every law meets exactly the same world and the same sensor errors, whatever it does. Tuning used only seeds 100000 to 100199 and design work only seeds 300000 to 300099 (Chapter~\ref{ch:18}).
+
+\paragraph{Hypotheses and decision rules.} Let $d(S,L)$ be the difference in catch rate between S and another law L over the 1000 paired flights. We use a 97.5\,\% two-sided confidence interval from a paired bootstrap over seeds (10\,000 resamples, bootstrap seed 2027). We use 97.5\,\% rather than 95\,\% because we test two hypotheses. The decision rules are:
+\begin{itemize}
+  \item \textbf{H1} is supported if the lower bound of $d(S,C)$ is at least 10 percentage points \emph{and} the upper bound of the propellant ratio $m(S)/m(C)$ is at most 1.05. It is refuted if the upper bound of $d(S,C)$ is below 10 points or the lower bound of the propellant ratio is above 1.05. Otherwise it is inconclusive.
+  \item \textbf{H2} is supported if the lower bound of $d(S,B)$ is at least 5 points. It is refuted if its upper bound is below 5 points. Otherwise it is inconclusive.
+  \item \textbf{Ceiling rule:} if C catches more than 90\,\% (or B more than 95\,\%), the hypothesis cannot be tested at this difficulty.
+\end{itemize}
+
+\paragraph{Why 1000 flights.} Suppose two laws disagree on 15 to 25\,\% of flights. Then, with 1000 flights, the 97.5\,\% interval of a difference is about $\pm 3$ points wide. If the true advantage over C were 15 points, the lower bound would clear 10 points about nine times in ten. In the campaign the laws disagreed more often than assumed (S and C on \NqrdiscSC\,\% of flights), so the interval was wider, about $\pm\NqrhalfSC$ points; the conclusion did not depend on it.
+
+\section{Metrics: capture success rate, terminal-state error, propellant use, computation time}
+\label{sec:19:metrics}
+
+The primary metric is the catch rate. We also report the following, with no hypothesis attached: propellant used up to the trigger (or the end of the window for misses), the abort rate (trigger never fires), the envelope limit with the smallest margin in each miss, guidance computation time per solve (median and 99th percentile, on the two-core cloud machine), and solver failures. Single catch rates are given with 95\,\% Wilson intervals.
+
+% ----------------------------------------------------------------------------
+\section{Results: baseline versus optimization guidance}
+\label{sec:19:results}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig19_main}
+  \caption{Main result on the \Nqn{} test seeds \tagM. (a) Catch rate of each law with its 95\,\% Wilson interval. (b) Paired bootstrap distributions of the differences S$-$C and S$-$B; the dashed lines are the pre-registered thresholds X = 10 and Z = 5 percentage points.}
+  \label{fig:19:main}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\caption{Pre-registered primary analysis, \Nqn{} paired test flights per law \tagM. Intervals: 95\,\% Wilson for single rates, 97.5\,\% paired bootstrap for differences and the propellant ratio. Propellant ratio: the median over seeds of $m(S)/m(C)$, each $m$ measured to the trigger or, for a miss, to the end of the window (so it is not the ratio of the two medians in the table). X = 10 and Z = 5 in \cref{fig:19:main} are the pre-registered thresholds for H1 and H2.}
+\label{tab:19:main}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & C (classical) & B (3-DoF box MPC) & S (6-DoF SCvx) \\
+\midrule
+Caught (\%) & \NqpC\ (\NqloC--\NqhiC) & \NqpB\ (\NqloB--\NqhiB) & \NqpS\ (\NqloS--\NqhiS) \\
+Aborted (trigger never fired) & \NqabortC & \NqabortB & \NqabortS \\
+Arms closed on a bad true state & \NqfalseC & \NqfalseB & \NqfalseS \\
+Median propellant to trigger (t) & \NqpropC & \NqpropB & \NqpropS \\
+Guidance solve, median\,/\,p99 (ms) & -- & \NqsolveMedB\,/\,\NqsolvePB & \NqsolveMedS\,/\,\NqsolvePS \\
+Solver failures / solves & -- & \NqfailsB\,/\,\NqsolvesB & \NqfailsS\,/\,\NqsolvesS \\
+\midrule
+\multicolumn{4}{@{}l}{Difference S$-$C: \NqdSC{} points (\NqdSClo{} to \NqdSChi); propellant ratio S/C: \Nqratio{} (\NqratioLo{} to \NqratioHi)} \\
+\multicolumn{4}{@{}l}{Difference S$-$B: \NqdSB{} points (\NqdSBlo{} to \NqdSBhi)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:19:main,fig:19:main} give the result of the pre-registered analysis, computed exactly as written in advance (\texttt{make\_ch19.py}) \tagM.
+
+\paragraph{H1 is \NqHone.} S caught \NqpS\,\% of the test flights and C \NqpC\,\%. The paired difference is \NqdSC{} percentage points, with a 97.5\,\% interval from \NqdSClo{} to \NqdSChi{} points. Its lower bound is above the pre-registered threshold of 10 points. S also used less propellant than C by the pre-registered measure: the median ratio is \Nqratio{} (\NqratioLo{} to \NqratioHi), well below the allowed 1.05. C was far below the ceiling of 90\,\%, so the test was possible. One caution, found in the final review and not part of the pre-registered analysis: missed flights burn until the end of the window, and C misses more often, which lowers the ratio. On the \NqrbothN{} flights that both S and C caught, S used slightly \emph{more} propellant than C (median ratio \NqrbothRatio, interval \NqrbothRatioLo{} to \NqrbothRatioHi) \tagM. So S is not more propellant-efficient; it is about as efficient, and catches more often.
+
+\paragraph{H2 is \NqHtwo.} B caught \NqpB\,\%. The difference S$-$B is \NqdSB{} points (\NqdSBlo{} to \NqdSBhi), far above the threshold of 5 points. In this campaign the 3-DoF box MPC was also clearly worse than the classical law.
+
+\paragraph{S is better, not better everywhere.} The flights where two laws disagree show the size of the effect more plainly than the rates. S caught and C missed on \NqdiscSCa{} seeds; C caught and S missed on \NqdiscSCb{} \tagM. Against B the counts are \NqdiscSBa{} and \NqdiscSBb. So S is not better on every flight: on almost one seed in ten, the classical law catches a booster that S misses.
+
+\paragraph{The tuning set predicted the test set.} The selected configurations caught \NutuneC\,\%, \NutuneB\,\% and \NutuneS\,\% of the 200 tuning flights (Chapter~\ref{ch:18}) and \NqpC\,\%, \NqpB\,\% and \NqpS\,\% of the 1000 test flights \tagM. The selection bias we warned about for S (its selected configuration stood far above its others) did not appear: its test result is as good as its tuning result.
+
+\paragraph{Most misses are safe misses.} For every law, almost all misses are aborts: the trigger never fired, so the arms never closed (\NqabortC, \NqabortB{} and \NqabortS{} of 1000 flights). The arms closed on a booster that was not truly inside the envelope in only \NqfalseC, \NqfalseB{} and \NqfalseS{} flights \tagM. The \SI{5}{\percent} margin on the estimated state does its job. In a real system, an abort is not free (the booster must divert, Chapter~\ref{ch:18}). But it is far better than closing the arms on a bad state.
+
+\section{Failure analysis}
+\label{sec:19:failures}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig19_failures}
+  \caption{(a) For the missed flights of each law, the envelope limit with the smallest margin, as a share of that law's misses \tagM. (b) Catch rate against steady wind speed (secondary condition, seeds 0--199) \tagM.}
+  \label{fig:19:failures}
+\end{figure}
+
+\Cref{fig:19:failures}a shows which limit stopped each law \tagM. For C and B the answer is almost always the same: the position of the catch pins along the arms (\NqworstNC{} and \NqworstNB{} misses). Chapter~\ref{ch:17} explained why this limit is hard \tagA: it includes how far the pins move during the \SI{3}{s} the arms take to close, through sideways speed and through pitch rate times the \SI{40}{m} lever arm. The 3-DoF laws steer the centre of mass and cannot see the rate. S, which plans the attitude and its rate, misses on this limit far less often (\NqworstNS{} flights). Its misses are split between two limits. One is the along-arm limit. The other is the vertical limit: the pins must not reach the rails before the arms have closed. This limit fails when S arrives too low or descends too fast. S trades one failure for the other: it removes most misses on the along-arm limit, and its remaining weakness is the vertical timing. We did not split the along-arm margin into its position, speed and rate parts, nor test a classical law with explicit rate control, so the claim that rate is the reason is our reading of these counts, not a tested result \tagA.
+
+%<SECONDARY>
+\subsection*{Secondary conditions}
+
+\begin{table}[t]
+\centering\small
+\caption{Secondary conditions (pre-registered, reported without hypotheses), seeds 0--199, catch rate in \% \tagM. The first row is the main campaign on the same seeds. Geometry rows change one envelope dimension; S plans with the changed geometry, C and B fly unchanged and are judged and triggered with it (amendment A6).}
+\label{tab:19:secondary}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Condition & C & B & S \\
+\midrule
+\csname @@input\endcsname ch19/ch19_secondary_rows.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:19:secondary} and \cref{fig:19:failures}b show the secondary conditions \tagM. They change the picture in three ways.
+
+\paragraph{Wind.} With a fixed steady wind, S's lead is large in light wind (\NqsecWindZeroS\,\% against \NqsecWindZeroC\,\% for C at \SI{0}{m/s}, \NqsecWindFiveS\,\% against \NqsecWindFiveC\,\% at \SI{5}{m/s}). It is gone at \SI{10}{m/s} (\NqsecWindTenS\,\% against \NqsecWindTenC\,\%) and reversed at \SI{15}{m/s} (\NqsecWindFifteenS\,\% against \NqsecWindFifteenC\,\%). The main campaign draws the wind uniformly between 0 and \SI{10}{m/s}, so its average hides this. In strong wind, S's solver fails far more often: \NqsecFailsWindFifteenS{} failed solves in the 200 flights at \SI{15}{m/s}, against \NqsecFailsWindTenS{} at \SI{10}{m/s} and \NqsecFailsNomS{} in the nominal flights on the same seeds. When a solve fails, S keeps flying its previous plan. \Cref{sec:19:wind} tests whether these failures are the cause; they are not.
+
+\paragraph{Arm closing time.} The arms' closing time matters most for S. With a closing time of \SI{1.5}{s}, S catches \NqsecTcLoS\,\%; with \SI{5}{s}, only \NqsecTcHiS\,\%, below C (\NqsecTcHiC\,\%). A longer closing time shrinks the envelope, because the pins move further while the arms close (Chapter~\ref{ch:17}). S plans to the envelope, so it has to find a tighter state. The shock-absorber stroke changes S's catch rate by a few points, and the stabilizer-pin range hardly changes it at all: in flight the roll limit is rarely close to binding (median roll margin \NqrrollMed\,\%), because roll errors stay small. Chapter~\ref{ch:17} ranked it high under an assumed, illustrative error budget, which the simulated flights did not reach \tagM. C and B change by at most a point or two for these two dimensions; a longer closing time lowers them too (Table~\ref{tab:19:secondary}).
+
+\paragraph{Navigation.} With standard GPS instead of RTK, every law collapses (C \NqsecSpsC\,\%, B \NqsecSpsB\,\%, S \NqsecSpsS\,\%). The trigger acts on the estimate. With metre-level errors, the estimated state rarely looks safely inside the envelope. S keeps its relative lead, but a catch with standard GPS alone is not realistic in this model.
+
+These conditions were pre-registered as secondary and carry no hypothesis. They show that S's advantage depends on conditions: light to moderate wind, a short arm-closing time and precise navigation.
+%</SECONDARY>
+
+\section{Exploratory: what if plans arrive late?}
+\label{sec:19:delay}
+
+This analysis was \emph{not} pre-registered. It was added after the main result because the solve times in \cref{tab:19:main} showed that the zero-delay assumption could favour S.
+
+\paragraph{Method.} The same simulator flew B and S again on seeds 0 to 199, under the nominal conditions. This time, each new plan took effect only a fixed time after it was requested. Until then, the previous plan was flown, as a real system would do. The delays are close to each law's measured 99th-percentile solve time on the cloud machine: \SI{0.17}{s} for B and \SI{0.6}{s} for S. S was also flown with \SI{0.2}{s}, close to its median solve time (\texttt{thesis/ch19/explore\_delay.py}) \tagM.
+
+\paragraph{Result.} B is unaffected: \NqxdelayB\,\% caught with the delay against \NqxnodelayB\,\% without, on the same seeds. S is affected. With a \SI{0.6}{s} delay it caught \NqxdelayS\,\% against \NqxnodelayS\,\% without. C caught \NqxCS\,\% on the same seeds. The difference S$-$C becomes \NqxdSC{} points, with a 97.5\,\% paired-bootstrap interval from \NqxdSClo{} to \NqxdSChi{} points: no evidence of any advantage. With a \SI{0.2}{s} delay, about its median solve time, S caught \NqxdelaySfast\,\% (\NqxnodelaySfast\,\% without delay). The difference S$-$C shrinks to \NqxdSCfast{} points (\NqxdSCfastlo{} to \NqxdSCfasthi). This is positive, but no longer clearly so on 200 seeds \tagM. The advantage falls steadily as the delay grows.
+
+\paragraph{What it means.} The advantage of S found in the pre-registered test depends on S receiving its plans quickly. S re-plans once per second, and its plan includes the attitude to command. A plan that arrives late was made for a state the booster has already left. S follows its plan more closely than C or B follow theirs \tagA. The pre-registered verdicts stand as computed, because the pre-registered simulator is the one that was fixed in advance. But the honest summary of this chapter is conditional. \emph{If} S can re-plan within a fraction of a second on the flight computer, it catches the booster noticeably more often. If it cannot, it is no better than the classical law. Chapter~\ref{ch:20} discusses how fast S could be made.
+
+\section{Exploratory: can S be made fast enough?}
+\label{sec:19:fast}
+
+This analysis was also \emph{not} pre-registered (amendment A9). It asks the obvious next question after \cref{sec:19:delay}. If S is only better when its plans arrive quickly, can it simply be made quicker? And does it keep its lead when its plans arrive as late as they really would?
+
+\paragraph{Method.} The cheapest way to make S faster is to do fewer successive-convexification iterations per re-plan. The selected configuration does four. On \NqfdevN{} development seeds (300000 to 300049, nominal conditions, no delay), we flew the selected S and two variants, with two iterations and with one. We measured the time of every in-flight re-plan, except the first plan, which always does more iterations \tagM. We then flew on test seeds 0 to 199: the selected S with each plan applied \SI{0.15}{s} late, and the one-iteration S with no delay and with \SI{0.05}{s} delay. Each delay is close to the 99th percentile of that variant's re-plan time measured on development seeds (\texttt{thesis/ch19/explore\_fast.py}).
+
+\paragraph{Speed.} On the development seeds, one in-flight re-plan of the selected S took \SI{\NqfdevSelMed}{ms} at the median and \SI{\NqfdevSelP}{ms} at the 99th percentile. With two iterations it took \SI{\NqfdevTwoMed}{ms} and \SI{\NqfdevTwoP}{ms}, and with one iteration \SI{\NqfdevOneMed}{ms} and \SI{\NqfdevOneP}{ms} \tagM. All three caught \NqfdevSelCaught\,\% of these 50 flights. These times are lower than the solve times in \cref{tab:19:main}, for two reasons. The campaign figures include the first plan of each flight. And the campaign ran while other jobs used the same two processor cores \tagM.
+
+\paragraph{Result on test seeds 0--199.} On these seeds, C caught \NqfCCaught\,\% and the selected S, with no delay, \NqfSCaught\,\% \tagM.
+\begin{itemize}
+  \item Selected S, plans \SI{0.15}{s} late: \NqfSelLateCaught\,\%; S$-$C = \NqfSelLatedSC{} points (97.5\,\% interval \NqfSelLatedSClo{} to \NqfSelLatedSChi).
+  \item One-iteration S, no delay: \NqfOneNowCaught\,\%; S$-$C = \NqfOneNowdSC{} points (\NqfOneNowdSClo{} to \NqfOneNowdSChi).
+  \item One-iteration S, plans \SI{0.05}{s} late: \NqfOneLateCaught\,\%; S$-$C = \NqfOneLatedSC{} points (\NqfOneLatedSClo{} to \NqfOneLatedSChi).
+\end{itemize}
+
+\paragraph{All 1000 test seeds.} Because 200 seeds left the first result uncertain, the selected S with plans \SI{0.15}{s} late was then flown on all \NqfAllN{} test seeds of the main campaign (added during the final review, still exploratory). It caught \NqfAllCaught\,\%, against \NqfAllS\,\% without delay and \NqfAllC\,\% for C on the same seeds \tagM. The lead over C is \NqfAllSCd{} points (97.5\,\% interval \NqfAllSCdlo{} to \NqfAllSCdhi): clearly above zero, but below the pre-registered threshold of 10 points. The delay itself costs S \NqfAllSSd{} points (\NqfAllSSdlo{} to \NqfAllSSdhi).
+
+\paragraph{What it means.} Two things \tagA. First, with a delay close to its real re-plan time on this machine, the selected S still caught more boosters than C. The lead is smaller than without delay: on all 1000 seeds it is clearly above zero, but it would no longer meet the pre-registered 10-point threshold of H1. The \SI{0.6}{s} delay of \cref{sec:19:delay} was pessimistic. It came from the campaign's 99th percentile, which included first plans and a busy machine. Second, cutting iterations does not give speed for free. The one-iteration S re-plans four times faster, but it catches fewer boosters even with no delay. Development seeds alone did not show this. Making S fast without making it worse needs other tools, such as a code-generated solver (Chapter~\ref{ch:20}). The conditional answer of \cref{sec:19:delay} stands, now with a better estimate. At its realistic speed on this cloud machine, S keeps a real lead over C of about \NqfAllSCd{} points, not the \NqdSC{} points of the zero-delay test.
+
+\section{Exploratory: why does S fail in strong wind?}
+\label{sec:19:wind}
+
+This analysis was also \emph{not} pre-registered (amendment A10). It asks why S, the best law in light wind, is the worst at a steady \SI{15}{m/s}.
+
+\paragraph{Diagnosis.} On \NqwdiagFlights{} development flights at \SI{15}{m/s} (seeds 300000 to 300029) we recorded every re-plan of S (\texttt{thesis/ch19/diag\_wind.py}) \tagM. Of \NqwdiagCalls{} re-plans, \NqwdiagFails{} failed. \NqwdiagInfeasible{} of these were reported infeasible by the solver, and in all \NqwdiagOver{} of those the state at the start of the plan already broke one of the planner's hard limits, almost always the tilt limit (\NqwdiagTiltOver{} cases). No successful re-plan started beyond a limit (\NqwdiagOkOver). In a strong crosswind the booster leans further than the planner allows, so the planner has no solution at all \tagA. The other failures were numerical.
+
+\paragraph{The fix tried.} We made the planner's tilt and rate limits soft: they may be exceeded, at a large cost (\texttt{SCvxParams.soft\_state}). A plan can then always start from where the booster really is. Nothing else was changed, and the fix was not tuned.
+
+\paragraph{Development seeds.} On \NqwdevN{} development flights at \SI{15}{m/s}, the soft limits cut S's failed solves from \NqwdevStrongSelFails{} to \NqwdevStrongSoftFails, but S caught \NqwdevStrongSoftCaught\,\% of flights, against \NqwdevStrongSelCaught\,\% before \tagM. In nominal wind nothing changed (\NqwdevNomSoftCaught\,\% against \NqwdevNomSelCaught\,\%).
+
+\paragraph{Test seeds 0--199.} At \SI{15}{m/s} the soft S caught \NqwtestStrongSoft\,\% against \NqwtestStrongSel\,\% for the selected S and \NqwtestStrongC\,\% for C on the same seeds; failed solves fell from \NqwtestStrongSelFails{} to \NqwtestStrongSoftFails{} \tagM. The difference from the selected S is \NqwtestStrongd{} points (97.5\,\% interval \NqwtestStrongdlo{} to \NqwtestStrongdhi). Under the nominal campaign conditions the soft S caught \NqwtestNomSoft\,\% against \NqwtestNomSel\,\% (\NqwtestNomd{} points, \NqwtestNomdlo{} to \NqwtestNomdhi): the fix does no harm, and no good.
+
+\paragraph{What it means.} The fix worked on its own terms, removing most failed solves, but it did not bring back the catches. The failures were a symptom, not the cause \tagA. A quick check on the same development seeds points elsewhere: re-planning until \SI{2}{s} before arrival instead of about \SI{5}{s} raised S's catch rate at \SI{15}{m/s} from \NqwdevStrongSelCaught\,\% to \NqwfreezeTwoCaught\,\%, while full position feedback in the tracker did not help (\NqwfbOneCaught\,\%) (\texttt{thesis/ch19/diag\_wind\_fb.py}) \tagM. In strong, gusty wind, the last plan of S is frozen too long before the catch to follow the wind \tagA. This was seen on 40 development flights only and was not tested on test seeds; it is a lead for future work (Chapter~\ref{ch:24}), not a result.
+
+\section{Threats to validity (gate 3)}
+\label{sec:19:threats}
+
+The result is clear, but it is a result about this model and this implementation. We stated some of the threats below in advance (pre-registration Section~9) and found the others while building the laws \tagA.
+
+\paragraph{Computation time is not simulated.} The simulator applies each new plan at the instant it is requested. On the cloud machine, S needed \SI{\NqsolveMedS}{ms} at the median and \SI{\NqsolvePS}{ms} at the 99th percentile per re-plan, while its re-plan period was \SI{1}{s}. Some solves took several seconds (Chapter~\ref{ch:20}). B needed much less. A real system flies the old plan until the new one is ready. %<EXPLORE>
+\Cref{sec:19:delay} shows that this matters a great deal.
+%</EXPLORE>
+
+\paragraph{Design effort was not equal.} All three laws had the same tuning budget. But S received more design iterations, and one of its design findings (commanding the planned attitude) helps it by construction (Chapter~\ref{ch:18}). A classical law designed with the same care might close part of the gap, for example one that also controls the pitch rate before the arms close. We cannot rule this out. The disagreement counts above show that C already catches some boosters that S misses.
+
+\paragraph{B is our B.} As noted in Chapter~\ref{ch:18}, B's weak result is evidence about this kind of design under our envelope, not about the open-source projects it resembles.
+
+\paragraph{The judge and the planner share an envelope.} S plans directly against the same assumed envelope that judges success, and in the geometry conditions only S re-plans with the changed geometry; C and B fly unchanged and were not re-tuned (amendment A6). Both choices favour S. If the real envelope differs from ours, S's advantage could be smaller.
+
+\paragraph{One configuration per law.} Each law is tested with its single selected configuration. S's was far above its other configurations on the tuning seeds (Chapter~\ref{ch:18}); its result matched on the test seeds, but how sensitive S is to its tuning is not known.
+
+\paragraph{The wind distribution.} The headline difference averages over a steady wind drawn uniformly from 0 to \SI{10}{m/s}, a choice we made, not a measured distribution for the catch site \tagA. The secondary conditions show the lead is large in light wind and gone at \SI{10}{m/s}; a windier site would see a smaller or no advantage.
+
+\paragraph{Test seeds were reused for exploration.} The exploratory analyses (A8 to A10) were run on test seeds 0 to 199, after the main results were known, and several variants were tried there. Their conclusions are weaker than the pre-registered ones for that reason. Earlier, the decision rule of gate~1 was also written after its results (Chapter~\ref{ch:13}).
+
+\paragraph{The envelope and the vehicle are assumptions.} The envelope dimensions (Chapter~\ref{ch:17}) and the vehicle's mass properties (Appendix~\ref{app:B}) are assumed. The secondary conditions vary three envelope dimensions. The rest of the model limits are listed in Chapter~\ref{ch:24}.
+
+\paragraph{One simulator.} All three laws fly the same simulator. Its equations are validated (Chapter~\ref{ch:16}), but it is not validated against flight data. The model leaves out some effects, such as slosh, bending and tower aerodynamics. These could affect a law that commands faster attitude changes, such as S, more than the others.
+

@@ -1,0 +1,22 @@
+% Figure 2.9: circular and elliptical orbits around Earth, with the quantities of vis-viva.
+\begin{tikzpicture}[>=Stealth, font=\small]
+  % Earth at focus (origin)
+  \fill[blue!25] (0,0) circle (0.9);
+  \node[font=\footnotesize] at (0,-0.45) {Earth};
+  % Circular orbit
+  \draw[thick, blue!70!black] (0,0) circle (1.6);
+  \node[blue!70!black, font=\footnotesize] at (-1.55,1.25) {circular, radius $r$};
+  % Ellipse with focus at origin: rp = 1.6, ra = 4.4 -> a = 3.0, c = 1.4, b = sqrt(9-1.96)=2.653
+  \draw[thick, orange!80!black] (-1.4,0) ellipse (3.0 and 2.653);
+  \fill (1.6,0) circle (0.05) node[right, font=\footnotesize] {periapsis};
+  \fill (-4.4,0) circle (0.05) node[left, font=\footnotesize] {apoapsis};
+  \draw[<->] (0,-0.05) -- (1.6,-0.05) node[midway, below, font=\footnotesize] {$r_p$};
+  \draw[<->, gray] (-4.4,-3.0) -- (1.6,-3.0) node[midway, below, font=\footnotesize] {$2a$ (major axis)};
+  \draw[<->] (0,0.05) -- (-4.4,0.05) node[midway, above, font=\footnotesize] {$r_a$};
+  % A point on the ellipse with radius and velocity
+  \coordinate (P) at ({-1.4+3.0*cos(60)},{2.653*sin(60)});
+  \draw[dashed] (0,0) -- (P) node[midway, right, font=\footnotesize] {$r$};
+  \fill (P) circle (0.05);
+  \draw[->, very thick, red!70!black] (P) -- ++(-1.25,0.55) node[above, font=\footnotesize] {$v$};
+  \node[orange!80!black, font=\footnotesize, anchor=east] at (-3.3,2.6) {ellipse, semi-major axis $a$};
+\end{tikzpicture}

@@ -1,0 +1,197 @@
+% ============================================================================
+% Chapter 12: Optimization for Engineers
+% Label: Core. Code: thesis/ch12/figures/make_ch12.py, guidance/lcvx.py.
+% Model numbers are macros (ch12_numbers.tex).
+% ============================================================================
+\input{ch12/ch12_numbers}
+
+\chapter{Optimization for Engineers}
+\label{ch:12}
+\chapterstatus{Core}{1}{Draft v0.1 (2026-10-26)}
+
+\begin{plainbox}
+Imagine looking for the lowest point in a landscape while blindfolded. If the ground is a single smooth bowl, you can always walk downhill and you will reach the bottom, and you will \emph{know} it is the bottom. If the ground has many hills and valleys, walking downhill may leave you stuck in a small dip, far from the real lowest point.
+
+Optimization is choosing the best option among all those that are allowed. \emph{Convex} optimization is the bowl-shaped case. Its great property for a rocket is reliability: a computer can find the best answer, prove it is the best, and do it in a predictable, short time. That is why convex optimization can run on board a vehicle that has only seconds of propellant left.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} Both guidance methods of Chapter~\ref{ch:13}, and the optimization guidance tested in Part~III, solve one convex problem (or a short sequence of them) every guidance cycle. This chapter gives the vocabulary (cost, constraint, cone, solver) and the evidence for the claim that such problems can be solved fast enough to fly.
+
+% ----------------------------------------------------------------------------
+\section{Cost, constraints and feasibility}
+\label{sec:12:basics}
+
+The main point: an optimization problem has three parts. Variables you choose, a cost you want small, and constraints you must respect.
+
+Every problem in this thesis can be written in the standard form \cite{boyd2004}
+\begin{equation}
+\begin{aligned}
+  \underset{\mathbf{x}}{\text{minimise}} \quad & f_0(\mathbf{x}) \\
+  \text{subject to} \quad & f_i(\mathbf{x}) \le 0, \quad i = 1,\dots,m,\\
+  & h_j(\mathbf{x}) = 0, \quad j = 1,\dots,p,
+\end{aligned}
+\label{eq:12:standard}
+\end{equation}
+with \textbf{decision variables} $\mathbf{x}\in\mathbb{R}^n$ (for guidance: thrust at each time step, and the states they produce), \textbf{cost} or objective $f_0$ (propellant used, flight time, miss distance), \textbf{inequality constraints} $f_i$ (thrust limits, glide slope, tilt) and \textbf{equality constraints} $h_j$ (the equations of motion, the start and end states).
+
+\begin{itemize}[nosep]
+  \item A point is \textbf{feasible} if it satisfies every constraint. The set of all feasible points is the \textbf{feasible set}.
+  \item The problem is \textbf{infeasible} if that set is empty: for example, the booster is too low and too fast to stop with the available thrust. A good solver \emph{proves} infeasibility; for guidance, that proof is a signal to abort or divert (Chapter~\ref{ch:18}).
+  \item A feasible point with the smallest cost is an \textbf{optimal} point; its cost is the optimal value.
+\end{itemize}
+
+% ----------------------------------------------------------------------------
+\section{Convex sets and convex functions}
+\label{sec:12:convex}
+
+The main point: if the feasible set is convex and the cost is convex, every local minimum is the global minimum. That single fact is what makes convex problems reliable.
+
+\subsection{Convex sets}
+A set $\mathcal{C}$ is \textbf{convex} if the straight segment between any two of its points stays inside it:
+\begin{equation}
+  \mathbf{x},\mathbf{y}\in\mathcal{C},\ \theta\in[0,1] \ \Longrightarrow\ \theta\mathbf{x} + (1-\theta)\mathbf{y} \in\mathcal{C}.
+  \label{eq:12:convexset}
+\end{equation}
+Examples: a half-space $\{\mathbf{x}: \mathbf{a}^{\mathsf T}\mathbf{x}\le b\}$; a ball $\{\|\mathbf{x}\|\le r\}$; an affine set $\{A\mathbf{x} = \mathbf{b}\}$ (so linear dynamics are fine); and any intersection of convex sets. \Cref{fig:12:sets}(b) shows the most important \emph{non}-convex set in rocket landing: the thrust annulus $T_{\min}\le\|\mathbf{T}\|\le T_{\max}$. An engine cannot throttle below some minimum, so zero thrust is excluded, and the segment between two allowed thrust vectors pointing opposite ways passes through the forbidden hole. Chapter~\ref{ch:13} shows how this non-convexity is removed exactly.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\textwidth}{!}{\input{ch12/tikz/fig12_sets}}
+  \caption{(a) A convex set. (b) The thrust-magnitude set of a throttleable engine is not convex. (c) The second-order cone, the building block of every guidance problem in this thesis.}
+  \label{fig:12:sets}
+\end{figure}
+
+\subsection{Convex functions}
+A function $f$ is \textbf{convex} if its graph lies below every chord:
+\begin{equation}
+  f\big(\theta\mathbf{x} + (1-\theta)\mathbf{y}\big) \le \theta f(\mathbf{x}) + (1-\theta) f(\mathbf{y}), \qquad \theta\in[0,1].
+  \label{eq:12:convexfn}
+\end{equation}
+Linear functions, norms $\|\mathbf{x}\|$, and squared norms $\|\mathbf{x}\|^2$ are convex. A constraint $f_i(\mathbf{x})\le 0$ with convex $f_i$ defines a convex set.
+
+\subsection{Why local means global}
+Suppose $\mathbf{x}^\star$ is a local minimum of a convex problem but some feasible $\mathbf{y}$ has $f_0(\mathbf{y}) < f_0(\mathbf{x}^\star)$. Points on the segment $\mathbf{z}_\theta = \theta\mathbf{y} + (1-\theta)\mathbf{x}^\star$ are feasible (\cref{eq:12:convexset}) and, by \cref{eq:12:convexfn}, $f_0(\mathbf{z}_\theta) \le \theta f_0(\mathbf{y}) + (1-\theta) f_0(\mathbf{x}^\star) < f_0(\mathbf{x}^\star)$ for every $\theta>0$. Taking $\theta$ small gives points arbitrarily close to $\mathbf{x}^\star$ with lower cost, which contradicts local optimality. So no such $\mathbf{y}$ exists: \emph{a local minimum of a convex problem is global} \cite[ch.~4]{boyd2004}.
+
+% ----------------------------------------------------------------------------
+\section{LP, QP and SOCP}
+\label{sec:12:classes}
+
+The main point: three families of convex problems cover almost all guidance work, and each contains the previous one.
+
+\begin{description}[style=nextline, leftmargin=1.2em]
+\item[Linear program (LP)] Linear cost, linear (in)equalities: $\min\ \mathbf{c}^{\mathsf T}\mathbf{x}$ s.t.\ $A\mathbf{x}\le\mathbf{b}$, $G\mathbf{x}=\mathbf{h}$.
+\item[Quadratic program (QP)] Convex quadratic cost $\tfrac12\mathbf{x}^{\mathsf T}P\mathbf{x} + \mathbf{c}^{\mathsf T}\mathbf{x}$ with $P\succeq 0$, linear constraints.
+\item[Second-order cone program (SOCP)] Linear cost and constraints of the form
+\begin{equation}
+  \|A_i\mathbf{x} + \mathbf{b}_i\|_2 \le \mathbf{c}_i^{\mathsf T}\mathbf{x} + d_i ,
+  \label{eq:12:soc}
+\end{equation}
+which says that an affine function of $\mathbf{x}$ lies in a second-order cone (\cref{fig:12:sets}c).
+\end{description}
+Every LP is an SOCP (take $A_i=0$), and every convex QP can be rewritten as an SOCP with one extra variable. Guidance problems are SOCPs because the physics produces cones naturally:
+\begin{itemize}[nosep]
+  \item maximum thrust: $\|\mathbf{T}\|\le T_{\max}$;
+  \item gimbal or pointing limit: $\|\mathbf{T}\|\cos\delta_{\max}\le \mathbf{e}_1^{\mathsf T}\mathbf{T}$;
+  \item glide slope: $\tan\gamma_{gs}\,\|(r_2, r_3)\|\le r_1$, the vehicle must stay inside an upward cone above the pad;
+  \item propellant use: $\sum_k\|\mathbf{T}_k\|\Delta t$, a sum of norms (an epigraph of cones).
+\end{itemize}
+
+\begin{workedbox}[Example: the same landing, three costs]
+A vehicle at \SI{500}{m} altitude and \SI{200}{m} east of the pad falls at \SI{50}{m/s} and drifts west at \SI{10}{m/s} \tagA. It must land at rest in exactly \SI{20}{s}, using thrust acceleration at most $\NzaMaxG\,g$ and $K = 100$ steps. Dynamics are the exact discretisation of $\ddot{\mathbf{r}} = \mathbf{a} + \mathbf{g}$. We solve three problems that differ only in the cost (\cref{fig:12:costs}):
+\begin{center}\small
+\begin{tabular}{@{}lllrr@{}}
+\toprule
+Class & Cost & Meaning & $\sum\|\mathbf{a}\|\Delta t$ (m/s) & Peak $\|\mathbf{a}\|$ (g) \\
+\midrule
+LP & $\max_{k,i}|a_{k,i}|$ & smallest peak & \NzdvLP & \NzpeakLP \\
+QP & $\sum\|\mathbf{a}_k\|^2\Delta t$ & smallest energy & \NzdvQP & \NzpeakQP \\
+SOCP & $\sum\|\mathbf{a}_k\|\Delta t$ & least propellant & \NzdvSO & \NzpeakSO \\
+\bottomrule
+\end{tabular}
+\end{center}
+All values \tagM. The propellant-optimal (SOCP) solution is \emph{bang-coast-bang}: full thrust, then free fall, then full thrust. The other two spread the thrust evenly; for this problem both give the same constant acceleration, so their numbers agree. Here they cost only $\approx$\SI{0.2}{m/s} more, because with a fixed \SI{20}{s} flight most of the $\Delta v$ is fixed by gravity: $g\,t_f\approx\SI{196}{m/s}$ must be paid whatever the profile. The lesson is about \emph{shape}: the cost function decides what the trajectory looks like, so it must say what you actually want. Solve times with Clarabel \cite{goulart2024}: \NztLP, \NztQP\ and \NztSO\,ms \tagM.
+\end{workedbox}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig12_three_costs}
+  \caption{The same landing solved with three costs \tagM. The dotted line is the thrust limit. The propellant-optimal profile is bang-coast-bang, the pattern seen again in Chapter~\ref{ch:13}.}
+  \label{fig:12:costs}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\section{Interior-point solvers and code generation}
+\label{sec:12:ipm}
+
+The main point: interior-point methods solve SOCPs in a small, almost size-independent number of Newton steps, and each step is a linear solve. That predictability is what flight software needs.
+
+\subsection{The barrier idea}
+Replace each inequality $f_i(\mathbf{x})\le 0$ by a penalty that grows without bound at the boundary, and solve
+\begin{equation}
+  \min_{\mathbf{x}}\ \ t\,f_0(\mathbf{x}) - \sum_i \log\big(-f_i(\mathbf{x})\big) \quad \text{s.t. } h_j(\mathbf{x}) = 0
+  \label{eq:12:barrier}
+\end{equation}
+for increasing $t$. For a cone constraint the barrier is $-\log(t^2 - \|\mathbf{x}\|^2)$. Each subproblem is smooth, so Newton's method solves it in a few steps; its solutions trace the \emph{central path}, which leads to the optimum as $t\to\infty$ \cite[ch.~11]{boyd2004}. Modern primal-dual solvers such as ECOS and Clarabel \cite{goulart2024} take one Newton-like step per value of $t$ and typically finish in 10 to 50 iterations. Each iteration solves one sparse linear system whose structure is the same every time. Two consequences matter for flight:
+\begin{itemize}[nosep]
+  \item the work per solve is bounded and predictable, so a worst-case time can be measured;
+  \item the solver returns either an optimum with a certificate, or a certificate of infeasibility.
+\end{itemize}
+
+\subsection{Code generation}
+A modelling tool such as CVXPY \cite{diamond2016} turns a readable problem into solver data at run time; that convenience costs milliseconds and memory. For a fixed problem structure, a \textbf{code generator} writes a small, library-free C solver specialised to that structure, with static memory. CVXGEN \cite{mattingley2012} is one such generator. SpaceX's lead for Falcon~9 landing has written that ``SpaceX uses CVXGEN to generate customized flight code, which enables very high-speed onboard convex optimization'' \tagP~\cite{blackmore2017}; the same chapter cites lossless convexification for Mars landing \cite{acikmese2007}. The exact problem SpaceX solves is not public, and this thesis does not claim to reproduce it.
+
+% ----------------------------------------------------------------------------
+\section{CVXPY in practice}
+\label{sec:12:cvxpy}
+
+The main point: you write the problem almost as you would on paper, and CVXPY checks that it is convex before solving it.
+
+\begin{lstlisting}[caption={The propellant-optimal landing of the worked example (thesis/ch12/figures/make\_ch12.py, simplified).}]
+import cvxpy as cp, numpy as np
+K, dt, g0, a_max = 100, 0.2, 9.80665, 2 * 9.80665
+r, v, a = cp.Variable((2, K + 1)), cp.Variable((2, K + 1)), cp.Variable((2, K))
+gv = np.array([-g0, 0.0])                      # Up, East
+cons = [r[:, 0] == [500, 200], v[:, 0] == [-50, -10],
+        r[:, K] == 0, v[:, K] == 0, cp.norm(a, axis=0) <= a_max, r[0, :] >= 0]
+for k in range(K):                             # exact zero-order-hold dynamics
+    cons += [v[:, k+1] == v[:, k] + dt * (a[:, k] + gv),
+             r[:, k+1] == r[:, k] + dt * v[:, k] + 0.5 * dt**2 * (a[:, k] + gv)]
+prob = cp.Problem(cp.Minimize(cp.sum(cp.norm(a, axis=0)) * dt), cons)
+prob.solve(solver="CLARABEL")                  # status, value, a.value
+\end{lstlisting}
+
+\paragraph{Disciplined convex programming.} CVXPY accepts only expressions built from known convex pieces by rules that preserve convexity. Writing \texttt{cp.norm(a) >= 1} (the thrust lower bound) is rejected, because it is not convex. That rejection is useful: it catches modelling errors before flight.
+
+\paragraph{Pitfalls seen in this thesis.}
+\begin{itemize}[nosep]
+  \item \textbf{Scaling.} The powered-descent problem of Chapter~\ref{ch:13} mixes masses near \SI{2000}{kg}, accelerations near \SI{5}{m/s^2} and logarithms of mass. With the default settings, ECOS returned ``inaccurate'' or failed for \NzecosFail\ of the 6 problem sizes in \cref{fig:12:time}, while Clarabel solved all of them \tagM. Non-dimensional variables (as in \cite{szmuk2018}) avoid this.
+  \item \textbf{Status checks.} Always read \texttt{prob.status}. ``optimal\_inaccurate'' is not ``optimal'', and flight code must treat it as a failure (Chapter~\ref{ch:18}).
+\end{itemize}
+
+% ----------------------------------------------------------------------------
+\section{Solving fast enough to fly}
+\label{sec:12:speed}
+
+The main point: in this thesis's tests, a 60-step powered-descent SOCP takes about \NztClar\,ms of solver time on a cloud CPU. Python modelling adds far more than the solve itself, which is why flight code generates a dedicated solver.
+
+\Cref{fig:12:time} times the lossless-convexification problem of Chapter~\ref{ch:13} (\NznVarPDG\ variables at $N=60$) for growing $N$. Solver time grows roughly linearly with $N$, as expected for a banded sparse problem. Measured \tagM\ at $N=60$, median of 5 runs:
+\begin{itemize}[nosep]
+  \item Clarabel, solver only: \NztClar\,ms;
+  \item ECOS, solver only: \NztEcos\,ms;
+  \item Clarabel including CVXPY model building: \NztClarTot\,ms.
+\end{itemize}
+These are measurements on a shared cloud machine, not a flight computer. They show orders of magnitude, not certified worst cases. No embedded board was available; Chapter~\ref{ch:20} times the guidance laws on the same cloud machine. Blackmore's requirement, ``in a fraction of a second'' \tagP~\cite{blackmore2017}, is met comfortably by the solver alone.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig12_solve_time}
+  \caption{Solve time of the powered-descent SOCP versus the number of time steps \tagM. Solid: solver only. Dashed: including CVXPY's modelling step. Missing ECOS points are sizes where ECOS failed to return an accurate solution.}
+  \label{fig:12:time}
+\end{figure}
+
+\paragraph{Making real-time solves safe.} Three practices recur in the literature and in Part~III:
+\begin{itemize}[nosep]
+  \item fix the problem size and structure so memory and iteration counts are bounded;
+  \item warm-start each solve from the previous guidance cycle;
+  \item keep a fallback: if a solve fails or overruns its time budget, fly the previous plan or a simple controller (Chapter~\ref{ch:18}).
+\end{itemize}

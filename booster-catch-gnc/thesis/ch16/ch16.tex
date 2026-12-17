@@ -1,0 +1,276 @@
+%% ============================================================================
+%% Chapter 16: Simulator Design and Validation
+%% Label: Core. Writing phase: 1.
+%% Code: simulator/config.py, simulator/flight.py, nav/eskf_gnss_bias.py, control/lateral.py;
+%% thesis/ch16/figures/gate2.py (gate 2), make_ch16.py. Macros: ch16_numbers.tex (prefix \Ns); v6_nasa.py writes ch16_v6_numbers.tex (prefix \Nv).
+%% ============================================================================
+\input{ch16/ch16_numbers}
+\input{ch16/ch16_extra_numbers}
+\input{ch16/ch16_v6_numbers}
+
+\chapter{Simulator Design and Validation}
+\label{ch:16}
+\chapterstatus{Core}{1}{Draft v0.1 (2026-10-28). Gate 2: passed fully (V6 closed 2026-10-28)}
+
+\begin{plainbox}
+Before testing a new guidance method, we need a world to test it in. A simulator is that world: it pushes a virtual booster with virtual engines through virtual air, feeds noisy virtual sensors to the real flight software, and records what happens. It is only useful if we can trust it, so this chapter does two things. It builds the simulator from the pieces of Chapters 10, 11 and 14. Then it checks the simulator against exact formulas and against Basilisk, an independent simulation program written by another team.
+
+Along the way the simulator teaches its first lesson: steering a tall booster sideways is harder than it looks, because the engine must first push the tail the wrong way.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} Every result in Part~III comes from this simulator. If it is wrong, every comparison is wrong. Gate~2 of the research design states the bar: \emph{the simulator matches published results within stated tolerances}. We wrote down every check and tolerance before running any of them (\texttt{docs/gate2\_plan.md}); this chapter reports them all, including the ones we had to change.
+
+% ----------------------------------------------------------------------------
+\section{Requirements}
+\label{sec:16:req}
+
+The main point: each requirement says what the simulator must do and how we will know.
+
+\begin{table}[t]
+\centering\small
+\caption{Simulator requirements and how each is verified.}
+\label{tab:16:req}
+\begin{tabular}{@{}lp{6.6cm}p{4.2cm}@{}}
+\toprule
+ID & Requirement & Verified by \\
+\midrule
+R1 & 6-DoF rigid-body dynamics with variable mass (Chapter~\ref{ch:10}) & V1--V4 (\cref{sec:16:validation}) \\
+R2 & Integration error small against the catch tolerance & V7, time-step study \\
+R3 & Flight software sees only sensor data, never the true state & code structure; unit test \\
+R4 & Sensors: IMU errors (Chapter~\ref{ch:11}), GNSS with \emph{time-correlated} errors, radar altimeter & \cref{sec:16:mc} \\
+R5 & Actuators with lag, position and rate limits, and loop delay (Chapter~\ref{ch:14}) & unit tests (Chapter~\ref{ch:14}) \\
+R6 & Wind, gusts and aerodynamic force and moment & \cref{sec:16:closed} \\
+R7 & Every run fully determined by a configuration and a random seed & unit test \\
+R8 & Fast enough for Monte Carlo: a 25\,s flight in under 30\,s on one CPU core & measured \\
+R9 & Every parameter labelled with its source & \cref{tab:16:params}, Appendix~\ref{app:B} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+R3 deserves a word. A common and serious mistake in guidance studies is to let the controller read the true state ``just for now''. Then navigation errors never reach the catch, and the results are optimistic. In our code the guidance and control functions receive only the navigation filter's output; a switch that gives them the truth exists, but only to separate control errors from navigation errors, and it is labelled as such in every result.
+
+% ----------------------------------------------------------------------------
+\section{Software architecture}
+\label{sec:16:arch}
+
+The main point: two worlds, the true one and the flight software's estimate of it, connected only by sensors and actuators.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\textwidth}{!}{\input{ch16/tikz/fig16_architecture}}
+  \caption{Simulator architecture. Blue: flight software, which sees only the estimated state. Orange: the simulated world.}
+  \label{fig:16:arch}
+\end{figure}
+
+\Cref{fig:16:arch} shows the modules. In each \SI{10}{ms} step:
+\begin{enumerate}[nosep]
+  \item the IMU samples the true specific force and body rate, and adds its errors (Chapter~\ref{ch:11});
+  \item the navigation filter propagates; every \SI{100}{ms} a GNSS fix and every \SI{50}{ms} an altimeter reading correct it;
+  \item guidance compares the estimate with the reference and computes a thrust vector; the attitude loop turns it into a torque; allocation turns that into throttle and gimbal commands (Chapter~\ref{ch:14});
+  \item the commands enter a \SI{30}{ms} delay line, then the actuators;
+  \item the true dynamics are integrated with RK4 in 8 substeps of \SI{1.25}{ms}, with wind and aerodynamics, holding each actuator output over its substep.
+\end{enumerate}
+The code is in \texttt{simulator/}: \texttt{config.py} holds every parameter in one data class, which is also what the Monte Carlo of Chapter~\ref{ch:19} will disperse, and \texttt{flight.py} holds the loop. A run is a pure function of \texttt{(config, seed)}.
+
+\subsection{Navigation with correlated GNSS errors}
+Chapter~\ref{ch:11} found that a filter which treats slowly varying GNSS errors as white noise becomes overconfident. The simulator therefore generates GNSS position errors as a first-order Gauss-Markov process (correlation time $\tau_g$, \cref{tab:16:params}) plus a small white part, and the navigation filter gets three extra states for that slowly varying error \tagM:
+\begin{equation}
+  \tilde{\mathbf p}_{\mathrm{GNSS}} = \mathbf p + \mathbf b_g + \mathbf n,\qquad
+  \dot{\mathbf b}_g = -\mathbf b_g/\tau_g + \mathbf w_g,
+\end{equation}
+which makes it an 18-state error-state filter (\texttt{nav/eskf\_gnss\_bias.py}). The 15-state filter of Chapter~\ref{ch:11}, told the total GNSS error as white noise, is kept for comparison.
+
+\subsection{Guidance tracking for this chapter}
+Chapter~\ref{ch:18} will build the real guidance. To exercise the simulator now, we use a simple tracker: a smooth reference path from the start state to rest at the catch point (the polynomial of Chapter~\ref{ch:11}), followed by
+\begin{equation}
+  \mathbf a_{\mathrm{cmd}} = \mathbf a_{\mathrm{ref}} + \mathbf K_p\,\mathbf e + \mathbf K_d\,\dot{\mathbf e} + \mathbf K_i\!\int\!\mathbf e\,dt - \hat{\mathbf d},
+  \qquad \mathbf T_{\mathrm{cmd}} = \hat m\,(\mathbf a_{\mathrm{cmd}} - \mathbf g),
+\end{equation}
+where $\hat{\mathbf d}$ is a \textbf{disturbance observer}: the measured acceleration minus what our own engines explain, low-pass filtered with \SI{1}{s} \tagA. It catches aerodynamic forces, thrust errors and mass errors without modelling them. The attitude loop then points the booster along $\mathbf T_{\mathrm{cmd}}$, with a tilt limit of $10^\circ$ and feed-forward of the reference's own rotation.
+
+\subsection{The tail-wag zero: why the sideways loop must be slow}
+\label{sec:16:tailwag}
+Our first closed-loop flights oscillated sideways with growing amplitude, even with no wind and perfect navigation. The cause is physical. To tilt the nose west, the gimbal pushes the \emph{tail} east first, so the booster's centre of mass starts moving east before the tilted thrust pulls it west. For small angles, per horizontal axis,
+\begin{equation}
+  \ddot y = a\,(\theta + \delta),\quad \ddot\theta = -b\,\delta
+  \quad\Longrightarrow\quad
+  \frac{Y(s)}{\Theta(s)} = a\,\frac{1 - s^2/b}{s^2},
+  \label{eq:16:tailwag}
+\end{equation}
+with $a = T/m$ and $b = Tl/J$ as in Chapter~\ref{ch:14}. The factor $1 - s^2/b$ has a zero at $s = +\sqrt b$, in the right half-plane, about \SI{0.9}{rad/s} for our booster. Control theory says a feedback loop cannot be much faster than about half of such a zero without losing stability margin \cite{astrom_murray}.
+
+\Cref{fig:16:lateral} shows the margins of the horizontal loop (\texttt{control/lateral.py}) for $b$ from 0.5 to 1.3\,s$^{-2}$, which covers mass and throttle changes during the burn \tagM. With a horizontal bandwidth of \SI{0.1}{rad/s}, the worst case still has $\NslatPmMin^\circ$ phase margin and \SI{\NslatGmMin}{dB} gain margin, meeting the 30$^\circ$ and 6\,dB practice of Chapter~\ref{ch:14}. Our first choice, \SI{0.3}{rad/s}, has a phase margin of $\NslatPmBad^\circ$: unstable, which is what we saw. The same analysis showed that feeding forward the rate of the \emph{commanded} attitude (which contains feedback) adds high-frequency gain through the tail-wag factor and destabilises the loop; only the reference's own rotation is fed forward.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig16_lateral}
+  \caption{Horizontal-loop margins versus bandwidth for three values of the control effectiveness $b$ \tagM. Dashed: 30$^\circ$ and 6\,dB. Dotted: the chosen \SI{0.1}{rad/s}.}
+  \label{fig:16:lateral}
+\end{figure}
+
+This is a real constraint on any booster, not a quirk of our code, and it matters for the thesis: a slow sideways loop cannot reject a crosswind quickly, so guidance must \emph{plan} for disturbances rather than rely on feedback to undo them (\cref{sec:16:closed}).
+
+% ----------------------------------------------------------------------------
+\section{Sourced parameter table}
+\label{sec:16:params}
+
+\begin{table}[t]
+\centering\small
+\caption{Main simulator parameters (full list in \texttt{simulator/config.py} and Appendix~\ref{app:B}).}
+\label{tab:16:params}
+\begin{tabular}{@{}p{4.4cm}p{7.0cm}l@{}}
+\toprule
+Parameter & Value & Label \\
+\midrule
+Empty mass; propellant at segment start & \SI{275}{t}; \SI{80}{t} & \tagE; \tagA \\
+Engines; thrust; $\Isp$; throttle & 3 centre Raptor~3; \SI{2.45}{MN}; \SI{350}{s}; 40--100\% & \tagE~\cite{wiki_raptor,wiki_superheavy} \\
+Gimbal limit, rate, lag; throttle lag; delay & $15^\circ$, $30^\circ$/s, \SI{50}{ms}; \SI{0.1}{s}; \SI{30}{ms} & \tagA \\
+Start state (relative to catch point) & \SI{1200}{m} up, \SI{150}{m} east, $-110$ and $-5$\,m/s & \tagA \\
+Segment length & \SI{25}{s} & \tagA \\
+Aerodynamics & $C_A = 1.2$; slender body $+$ crossflow $C_{d_c} = 1$ \cite{jorgensen1977}; CP \SI{10}{m} above CoM & \tagA \\
+Wind; gusts & \SI{5}{m/s} steady; $\sigma = \SI{1.5}{m/s}$, $\tau = \SI{5}{s}$ & \tagA \\
+IMU & HG1700-class (Chapter~\ref{ch:11}) & \tagP \\
+GNSS (RTK) & correlated $\sigma = \SI{2}{cm}$, $\tau_g = \SI{30}{s}$; white \SI{0.5}{cm}; \SI{10}{Hz} & \tagA \\
+GNSS (standard GPS) & correlated, from 8\,m / 13\,m (95\%), $\tau_g = \SI{300}{s}$ & \tagP, \tagA \\
+Control & attitude $\omega_n = \SI{1.0}{rad/s}$; horizontal \SI{0.1}{rad/s}; vertical \SI{0.6}{rad/s} & \tagA \\
+Dispersions (1$\sigma$) & thrust 1\% per engine, $\Isp$ 0.5\%, mass 0.5\% & \tagA \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The attitude bandwidth is \SI{1.0}{rad/s}, lower than the \SI{1.5}{rad/s} of Chapter~\ref{ch:14}: in the full 6-DoF loop the larger value drove the gimbals into saturation during the first seconds. Most of the table is assumed; Chapter~\ref{ch:19} disperses the assumptions that matter.
+
+% ----------------------------------------------------------------------------
+\section{Numerical integration and time-step study}
+\label{sec:16:dt}
+
+The main point: RK4 is fourth order, and the step is chosen so that the integration error is far below anything that matters for a catch.
+
+\paragraph{Integrator order (V7, open loop).} We fly an open-loop booster for \SI{25}{s} with smoothly varying throttle and gimbal and an aerodynamic torque, at five steps, and compare with a run at \SI{1.25}{ms} (\cref{fig:16:gate2}b). When the inputs are evaluated at each RK4 stage time, the observed order is \NsgOrder\ \tagM, as RK4 should give. When the inputs are held constant over each step, as in the closed-loop simulator, the order drops to \NsgOrderZoh: the error then comes from the input sampling, not from RK4.
+
+\paragraph{Closed-loop step (V7).} In the closed loop, actuator outputs are held over each truth substep, so the error converges at first order. With 2 substeps per \SI{10}{ms} control step, the final position differs by \SI{\NsgSubTwo}{mm} from a 16-substep run; with 8 substeps, by \SI{\NsgSubEight}{mm} \tagM. The pre-stated criterion was 1\,mm, so the default is 8 substeps of \SI{1.25}{ms} (\SI{800}{Hz}). One 25\,s flight then takes about \SI{19}{s} on one core, meeting R8.
+
+% ----------------------------------------------------------------------------
+\section{Validation against published results and Basilisk (gate 2)}
+\label{sec:16:validation}
+
+The main point: the dynamics match exact formulas to rounding error and an independent simulator to better than a micro-radian, and the published NASA check-case to within the spread between NASA's own tools.
+
+\begin{table}[t]
+\centering\small
+\caption{Gate~2 checks. Tolerances were fixed before running (\texttt{docs/gate2\_plan.md}). All results \tagM.}
+\label{tab:16:gate2}
+\begin{tabular}{@{}lp{5.3cm}p{3.3cm}l@{}}
+\toprule
+ID & Check & Result & Status \\
+\midrule
+V1 & Constant-thrust vertical burn vs.\ rocket equation with gravity loss & rel.\ error $\NsgVone\times10^{-13}$ & pass \\
+V2 & Torque-free brick, 60\,s: angular momentum and energy & drift $\NsgVtwoH\times10^{-13}$, $\NsgVtwoE\times10^{-14}$ & pass \\
+V3 & Same brick vs.\ Basilisk 2.12.1 & rates $\NsgVthreeW\times10^{-15}$\,rad/s; attitude $\NsgVthreeA\times10^{-8}$\,rad & pass \\
+V4 & Booster with constant force and torque, uniform gravity, 20\,s, vs.\ Basilisk & position $\NsgVfourR\times10^{-11}$\,m over \SI{\NsgVfourTravel}{m}; attitude $\NsgVfourA\times10^{-8}$\,rad & pass \\
+V5 & Szmuk and Açıkmeşe (2018) 6-DoF solution re-propagated (gate~1) & $\sim10^{-6}$ (Chapter~\ref{ch:13}) & pass (carried over) \\
+V6 & NASA 6-DoF check-case 2, tumbling brick, 30\,s, vs.\ all five NASA tools \cite{murri2015} & worst $\Nvworst\times10^{-5}$\,rad/s (tool 06); tools 01 and 04: $\sim10^{-12}$\,rad/s & pass \\
+V7 & RK4 order; closed-loop step & order \NsgOrder; \SI{\NsgSubEight}{mm} at 8 substeps & pass \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Basilisk cross-checks (V3, V4).} Basilisk is an open-source astrodynamics simulation framework from the University of Colorado and the Laboratory for Atmospheric and Space Physics, written independently of our code \cite{kenneally2020}. We installed version 2.12.1 and ran the same two cases in both codes with the same RK4 step. The brick is the one from the NASA check-cases \cite{murri2015}: a standard building brick with $I_{xx} : I_{yy} : I_{zz} \approx 1 : 3.3 : 3.8$, spinning at 10, 20 and 30$^\circ$/s about its three axes. Spin about the intermediate axis is unstable (Chapter~\ref{ch:10}), so this case is sensitive to errors. The body rates agree to $10^{-14}$\,rad/s (\cref{fig:16:gate2}a). The attitude difference of about $4\times10^{-8}$\,rad is the numerical floor of how we measure it (an arc-cosine near one), not a real difference.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig16_gate2}
+  \caption{(a) Tumbling brick: our simulator (lines) and Basilisk 2.12.1 (dots) \tagM. (b) Time-step study: position error after \SI{25}{s} versus step \tagM.}
+  \label{fig:16:gate2}
+\end{figure}
+
+\paragraph{NASA check-case (V6).} NASA's Engineering and Safety Center ran the same set of check-cases in several independent 6-DoF simulation tools and published the outputs \cite{murri2015}. Case 2 of the atmospheric set is the tumbling brick of V3, with no aerodynamic damping, for \SI{30}{s}. The data set has results from five tools (files \texttt{sim\_01}, 02, 04, 05 and 06). We took the body rates of all five at \SI{1}{s} spacing and the initial rates (10, 20, 30$^\circ$/s) from the data, and ran our simulator with the brick inertia from the same report \tagP. The pass criterion, fixed before the run, was \SI{1e-4}{rad/s}. The plan did not say which tool is ``the reference''. We use the strictest reading: our rates must be within this tolerance of \emph{every} NASA tool. We chose this reading during the comparison, not before it; the result passes under any reading.
+
+The result is in \cref{fig:16:v6} \tagM. Our rates agree with tools 01 and 04 to about $10^{-12}$\,rad/s, which is rounding level. Against tool 05 the difference is $\NvsFive\times10^{-7}$\,rad/s, against tool 02 it is $\NvsTwo\times10^{-5}$\,rad/s, and against tool 06 it is $\NvsSix\times10^{-5}$\,rad/s. The last number is also the largest disagreement between the NASA tools themselves at the same sample times ($\Nvspread\times10^{-5}$\,rad/s). So V6 \textbf{passes}, with a margin of about \Nvmargin\,\% to the tolerance against the least-agreeing tool. Basilisk gives the same numbers to $10^{-12}$\,rad/s.
+
+Two honest limits. First, the tolerance we fixed is about the same size as the spread between NASA's own tools, so the test cannot tell differences smaller than that spread \tagA. Second, a torque-free brick tests only the rotational equations and the integrator, which V2 and V3 already test; V6 adds an \emph{external, published} reference for them, not new physics.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig16_v6}
+  \caption{V6, NASA check-case 2 (tumbling brick). (a) Our body rates (lines) and NASA tool 01 (dots). (b) Largest difference over the three axes between our rates and each NASA tool, at \SI{1}{s} spacing; dashed: tolerance \tagM.}
+  \label{fig:16:v6}
+\end{figure}
+
+\paragraph{How the data were obtained.} The NESC Academy site could not be reached from our command line, from either the cloud environment or the linked computer. We opened the case page in a web browser, read the data file there, and copied the body-rate columns of all five tools at \SI{1}{s} spacing into \texttt{data/nasa\_checkcases/atmos02\_body\_rates\_1s.txt}. A checksum computed on the original files in the browser matched the copy to all printed digits. Anyone can repeat the check by downloading the zip file from the case page (link in \texttt{docs/gate2\_plan.md}).
+
+\paragraph{What gate~2 does and does not show.} V1 to V4, V6 and V7 show that the equations of motion and their integration are right, and V6 ties them to a published reference. They do not validate the \emph{models}: the aerodynamics, the actuator numbers and the wind are assumptions (\cref{tab:16:params}), and no public flight data of Super Heavy exist to check them against. Gate~2 is recorded as \textbf{passed}.
+
+% ----------------------------------------------------------------------------
+\section{Testing strategy and continuous integration}
+\label{sec:16:ci}
+
+The main point: every claim in this thesis that comes from code is protected by a test that fails if the code changes the claim.
+
+\begin{itemize}[nosep]
+  \item \textbf{Unit tests} check each module against a known answer: quaternion algebra, the rocket equation, conservation laws, Kalman-filter consistency, PID pole placement, allocation limits, and the horizontal-loop margins. The suite runs in under a minute; Appendix~\ref{app:D} gives its size at release.
+  \item \textbf{Cross-checks} run V1 to V4 inside the test suite (a short version of V3 runs whenever Basilisk is installed).
+  \item \textbf{Regression}: every number in the text is a LaTeX macro written by a script, so rerunning the scripts and rebuilding the PDF updates every figure and number at once; a change shows up as a difference in the generated \texttt{*\_numbers.tex} files.
+  \item \textbf{Continuous integration}: a GitHub Actions workflow (\texttt{.github/workflows/ci.yml}) installs the requirements and Basilisk, runs the tests on every push, and builds the PDF.
+  \item \textbf{Determinism}: a test runs the same flight twice and requires identical results.
+\end{itemize}
+
+% ----------------------------------------------------------------------------
+\section{First closed-loop results}
+\label{sec:16:closed}
+
+The main point: the simulator works end to end; with good navigation, the miss at the catch comes from control and wind, not from navigation.
+
+\paragraph{One flight.} \Cref{fig:16:flight} shows one dispersed flight with RTK GNSS and the 18-state filter. Navigation error stays below \SI{10}{cm} and inside the filter's own 3$\sigma$. The vertical channel tracks within a metre. Sideways, the steady \SI{5}{m/s} crosswind and gusts push the booster off the path by up to about \SI{14}{m}, and the slow horizontal loop brings it back only partly: at the catch time the miss is \SI{\NsflHor}{m} horizontally and \SI{\NsflVert}{m} vertically, at \SI{\NsflSpeed}{m/s} and $\NsflTilt^\circ$ tilt, using \SI{\NsflProp}{t} of propellant \tagM.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig16_flight}
+  \caption{One dispersed closed-loop flight \tagM: (a) path, (b) tracking error, (c) throttle and largest gimbal angle, (d) horizontal navigation error and the filter's 3$\sigma$.}
+  \label{fig:16:flight}
+\end{figure}
+
+\paragraph{Wind.} With no dispersions and perfect navigation, the horizontal miss grows with the steady crosswind: \SI{\NswindZero}{m} in calm air, \SI{\NswindFour}{m} at \SI{4}{m/s} and \SI{\NswindTen}{m} at \SI{10}{m/s} (\cref{fig:16:wind}) \tagM. Even with no air at all the miss is \SI{\NxvacHor}{m}: to follow the reference's own rotation, the gimbal must make torque, and its side force pushes the booster off the path (\cref{sec:16:tailwag}). A booster falling at \SI{110}{m/s} through a crosswind meets the air at an angle, and its long body turns that angle into a large sideways force; the tail-wag limit of \cref{sec:16:tailwag} stops the feedback from removing it in time. Real boosters also have grid fins in this phase, which we do not model yet (Chapter~\ref{ch:14}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.55\textwidth]{fig16_wind}
+  \caption{Horizontal miss at the catch time versus steady crosswind; no other dispersions, perfect navigation \tagM.}
+  \label{fig:16:wind}
+\end{figure}
+
+\paragraph{Navigation in the loop: correlated GNSS.}
+\label{sec:16:mc}
+We ran \Nsruns\ dispersed flights for each of five navigation set-ups (\cref{fig:16:mc}, \cref{tab:16:mc}) \tagM. Three results:
+\begin{enumerate}
+  \item \textbf{With RTK, navigation does not limit the catch.} The median horizontal miss is \SI{\NsmcRtkEHmed}{m} with the 18-state filter and \SI{\NsmcTruthHmed}{m} with perfect navigation. The miss comes from wind and control.
+  \item \textbf{The 18-state filter is honest; the 15-state filter is not.} Under RTK, the 18-state filter's horizontal error at the catch is \SI{\NsmcRtkENav}{cm} RMS against a claimed \SI{\NsmcRtkESig}{cm} (ratio \NsmcRtkERatio); the 15-state filter claims \SI{\NsmcRtkFSig}{cm} and is off by \SI{\NsmcRtkFNav}{cm} (ratio \NsmcRtkFRatio). With standard GPS the ratios are \NsmcSpsERatio\ and \NsmcSpsFRatio. This confirms the Chapter~\ref{ch:11} result inside the closed loop.
+  \item \textbf{Standard GPS adds metres the guidance cannot see.} The navigation error at the catch grows to \SI{\NsmcSpsENav}{cm} RMS with the 18-state filter and \SI{\NsmcSpsFNav}{cm} with the 15-state filter. Because the tracker's own miss is already several metres, the median miss changes little (\SI{\NsmcSpsEHmed}{m} and \SI{\NsmcSpsFHmed}{m}), but the share of flights ending within \SI{10}{m} falls from \NsmcRtkETen\% (RTK) to \NsmcSpsETen\% and \NsmcSpsFTen\%. Against a 1\,m catch tolerance, standard GPS alone would use up the whole envelope (Chapter~\ref{ch:11}).
+\end{enumerate}
+
+\begin{table}[t]
+\centering\small
+\caption{Monte Carlo of \Nsruns\ dispersed flights per set-up \tagM. Miss: horizontal distance from the catch point at the catch time.}
+\label{tab:16:mc}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Set-up & Median miss & 90\% miss & Vert.\ RMS & Nav.\ error & Filter $\sigma$ \\
+ & (m) & (m) & (m) & (cm) & (cm) \\
+\midrule
+Perfect navigation & \NsmcTruthHmed & \NsmcTruthHp & \NsmcTruthV & -- & -- \\
+RTK, 18-state & \NsmcRtkEHmed & \NsmcRtkEHp & \NsmcRtkEV & \NsmcRtkENav & \NsmcRtkESig \\
+RTK, 15-state & \NsmcRtkFHmed & \NsmcRtkFHp & \NsmcRtkFV & \NsmcRtkFNav & \NsmcRtkFSig \\
+GPS SPS, 18-state & \NsmcSpsEHmed & \NsmcSpsEHp & \NsmcSpsEV & \NsmcSpsENav & \NsmcSpsESig \\
+GPS SPS, 15-state & \NsmcSpsFHmed & \NsmcSpsFHp & \NsmcSpsFV & \NsmcSpsFNav & \NsmcSpsFSig \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig16_mc}
+  \caption{(a) Horizontal miss at the catch time, \Nsruns\ dispersed flights per set-up. (b) Navigation error RMS divided by the filter's claimed $\sigma$; 1 is honest \tagM.}
+  \label{fig:16:mc}
+\end{figure}
+
+\paragraph{What this means for Part~III.} The simple tracker with a fixed reference misses the catch point by metres in a moderate crosswind: none of the 150 dispersed flights ends within \SI{1}{m}, and even in calm air with no dispersions it misses by \SI{\NswindZero}{m}, because the reference ignores aerodynamics and the horizontal loop is too slow to correct. That is not yet the classical baseline of Chapter~\ref{ch:18}, which must be tuned with the same effort as the optimization guidance (for example with replanning, wind estimation and grid fins). But it already shows what the comparison will turn on: how well each guidance method handles disturbances that feedback alone cannot remove quickly. Navigation, with RTK and the 18-state filter, is not the bottleneck.

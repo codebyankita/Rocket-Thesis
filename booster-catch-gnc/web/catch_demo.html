@@ -1,0 +1,365 @@
+<title>Booster Catch Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: flight-test console. Controls rail on the left, tower close-up and descent view on the right,
+   telemetry strip charts underneath. Steel-blue instrument palette with a hazard-orange accent. */
+:root {
+  --bg: #eef1f4;
+  --panel: #f9fafb;
+  --ink: #1b2430;
+  --ink2: #5a6676;
+  --line: #cfd6de;
+  --steel: #3c5a78;
+  --accent: #d9661f;
+  --good: #1f8a5b;
+  --bad: #c0392b;
+  --sky: #dfe7ef;
+  --ground: #b9b19e;
+  --plume: #f0a43a;
+  --f-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12171d; --panel: #1a2129; --ink: #e3e8ee; --ink2: #95a2b2; --line: #2d3742;
+    --steel: #8fb0d0; --accent: #f08a45; --good: #4cc08a; --bad: #ef6b5b;
+    --sky: #16202b; --ground: #4a4538; --plume: #f5b55a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12171d; --panel: #1a2129; --ink: #e3e8ee; --ink2: #95a2b2; --line: #2d3742;
+  --steel: #8fb0d0; --accent: #f08a45; --good: #4cc08a; --bad: #ef6b5b;
+  --sky: #16202b; --ground: #4a4538; --plume: #f5b55a; color-scheme: dark;
+}
+html, body { background: var(--bg); color: var(--ink); }
+body { font-family: var(--f-body); font-size: 14px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px; }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 18px; }
+header { display: grid; gap: 4px; }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: 2.1rem; letter-spacing: 0.01em; margin: 0; text-wrap: balance; }
+.sub { color: var(--ink2); max-width: 70ch; margin: 0; }
+.grid { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px; display: grid; gap: 14px; min-width: 0; }
+.label { font-family: var(--f-display); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.85rem; color: var(--ink2); font-weight: 600; }
+.ctl { display: grid; gap: 4px; }
+.ctl .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.ctl output { font-family: var(--f-mono); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+select, input[type=number] { box-sizing: border-box; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); width: 100%; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+button { font-family: var(--f-display); font-size: 1rem; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 600;
+  padding: 8px 14px; border-radius: 4px; border: 1px solid var(--steel); background: transparent; color: var(--steel); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: 0.5; cursor: progress; }
+.views { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 620px) { .views { grid-template-columns: 1fr; } }
+canvas { width: 100%; display: block; border-radius: 4px; background: var(--sky); }
+.status { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.chip { font-family: var(--f-display); font-weight: 700; font-size: 1.15rem; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 3px 12px; border-radius: 3px; color: #fff; background: var(--ink2); }
+.chip.ok { background: var(--good); } .chip.no { background: var(--bad); }
+.reason { color: var(--ink2); font-size: 0.92rem; }
+.readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 16px; }
+.readout div { display: grid; gap: 0; }
+.readout b { font-family: var(--f-mono); font-weight: 500; font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+.readout span { font-size: 0.78rem; color: var(--ink2); }
+.batch { font-family: var(--f-mono); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.note { font-size: 0.82rem; color: var(--ink2); max-width: 80ch; }
+.note p { margin: 0 0 6px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="label">Catching a Falling Rocket · Chapter 20 demo</div>
+    <h1>Booster Catch Simulator</h1>
+    <p class="sub">The last 25 seconds of a booster descending into the tower arms on three engines. Change the wind, the gusts, the navigation error or knock out an engine, then fly it again. Guidance is the thesis's classical law C: a re-planned quintic path, tracked with a disturbance observer.</p>
+  </header>
+
+  <div class="grid">
+    <aside class="panel" aria-label="Flight conditions">
+      <div class="label">Flight conditions</div>
+      <div class="ctl"><div class="row"><label for="wind">Steady wind (east)</label><output id="windOut"></output></div>
+        <input id="wind" type="range" min="-15" max="15" step="1" value="6"></div>
+      <div class="ctl"><div class="row"><label for="gust">Gust strength (1σ)</label><output id="gustOut"></output></div>
+        <input id="gust" type="range" min="0" max="4" step="0.25" value="1.5"></div>
+      <div class="ctl"><div class="row"><label for="nav">Position error (1σ)</label><output id="navOut"></output></div>
+        <input id="nav" type="range" min="0" max="5" step="0.1" value="0.3"></div>
+      <div class="ctl"><label for="eng">Engine failure</label>
+        <select id="eng"><option value="-1">None</option><option value="5">One engine out at 5 s</option>
+          <option value="12">One engine out at 12 s</option><option value="18">One engine out at 18 s</option><option value="22">One engine out at 22 s</option></select></div>
+      <div class="ctl"><label for="seed">Random seed (start state, gusts, sensors)</label>
+        <input id="seed" type="number" min="0" max="99999" step="1" value="7"></div>
+      <div class="btns">
+        <button id="run" class="primary">Fly</button>
+        <button id="batch">Fly 200 seeds</button>
+      </div>
+      <div id="batchOut" class="batch" aria-live="polite">200-seed success rate: not run yet</div>
+    </aside>
+
+    <section class="panel" aria-label="Flight">
+      <div class="status"><span id="chip" class="chip">Ready</span><span id="reason" class="reason"></span></div>
+      <div class="views">
+        <figure style="margin:0"><canvas id="close" width="620" height="420" aria-label="Close-up of booster and tower arms"></canvas></figure>
+        <figure style="margin:0"><canvas id="path" width="480" height="420" aria-label="Descent path"></canvas></figure>
+      </div>
+      <canvas id="strip" width="1100" height="220" aria-label="Telemetry"></canvas>
+      <div class="readout" id="readout"></div>
+    </section>
+  </div>
+
+  <div class="note">
+    <p><b>What this is.</b> A teaching model, simplified from the thesis simulator: motion in one vertical plane (up and east), the booster as a point mass whose thrust may tilt up to 10°, three engines with 40–100 % throttle and a 0.1 s lag, drag from wind and gusts, and a navigation error that drifts slowly. The arms close if the <i>estimated</i> state is inside the catch box, with a 10 % margin, between 20 and 30 s; success is judged on the <i>true</i> state.</p>
+    <p><b>Catch box (simplified from Chapter 17).</b> Catch pins 0.2–3 m above the rails, within ±2 m of the arm centre sideways, sideways speed under 1 m/s, descent slow enough that the pins stay above the rails while the arms close for 3 s and the 1 m shock-absorber stroke can stop the booster at 3 g. Attitude, roll alignment and the engine-skirt clearance of the full envelope are not modelled here. Engine failure removes one engine's thrust only; the turning moment it would cause is ignored. Results here are not thesis results.</p>
+  </div>
+</div>
+
+<script>
+(() => {
+
+"use strict";
+window.catchDemoFly = (o) => { const r = fly(o, false); return { ok: r.ok, closed: !!r.trig, why: r.why }; };  // used by thesis/ch20/figures/demo_batch.py
+const G0 = 9.80665, DT = 0.01, T_REF = 25, WIN = [20, 30];
+const P = { mDry: 275e3, mProp: 80e3, Teng: 2452e3, isp: 350, thrMin: 0.40, tau: 0.10, tilt: Math.tan(10 * Math.PI / 180),
+  D: 9, L: 71, cdA: 1.2, cdS: 1.0, rho: 1.2, gustTau: 5,
+  hAim: 1.8, vAim: 0.2, Tarr: 23, replan: 1.0, freeze: 8, dobTau: 1.0,
+  box: { yMax: 2.0, vyMax: 1.0, hMin: 0.2, hMax: 3.0, tc: 3.0, stroke: 1.0, nLoad: 3.0 }, margin: 0.10 };
+// Chapter 16 gains via pole placement: vertical wn 0.6 zeta 1; horizontal wn 0.1 zeta 0.7; integral corner 0.15 wn
+function pid(wn, z, wi) { return { kp: wn * wn + 2 * z * wn * wi, kd: 2 * z * wn + wi, ki: wn * wn * wi }; }
+const GV = pid(0.6, 1.0, 0.09), GH = pid(0.1, 0.7, 0.015);
+
+function rng(seed) { let a = (seed >>> 0) + 0x9e3779b9; const u = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  return { u, n: () => { let x = 0; while (x === 0) x = u(); return Math.sqrt(-2 * Math.log(x)) * Math.cos(2 * Math.PI * u()); } }; }
+
+// quintic per axis from (p0,v0,a0) at t0 to (pf,vf,0) at t1
+function quintic(t0, p0, v0, a0, t1, pf, vf) {
+  const T = Math.max(t1 - t0, 0.5), c = [];
+  for (let k = 0; k < 2; k++) {
+    const c0 = p0[k], c1 = v0[k], c2 = a0[k] / 2;
+    const r0 = pf[k] - (c0 + c1 * T + c2 * T * T), r1 = vf[k] - (c1 + 2 * c2 * T), r2 = 0 - 2 * c2;
+    const T3 = T ** 3, T4 = T ** 4, T5 = T ** 5;
+    const c3 = (10 * r0 - 4 * r1 * T + 0.5 * r2 * T * T) / T3;
+    const c4 = (-15 * r0 + 7 * r1 * T - r2 * T * T) / T4;
+    const c5 = (6 * r0 - 3 * r1 * T + 0.5 * r2 * T * T) / T5;
+    c.push([c0, c1, c2, c3, c4, c5]);
+  }
+  return { t0, t1, c, pf, vf };
+}
+function evalQ(q, t) {
+  if (t >= q.t1) return { p: [q.pf[0] + q.vf[0] * (t - q.t1), q.pf[1] + q.vf[1] * (t - q.t1)], v: [...q.vf], a: [0, 0] };
+  const s = t - q.t0, p = [], v = [], a = [];
+  for (const c of q.c) {
+    p.push(c[0] + s * (c[1] + s * (c[2] + s * (c[3] + s * (c[4] + s * c[5])))));
+    v.push(c[1] + s * (2 * c[2] + s * (3 * c[3] + s * (4 * c[4] + s * 5 * c[5]))));
+    a.push(2 * c[2] + s * (6 * c[3] + s * (12 * c[4] + s * 20 * c[5])));
+  }
+  return { p, v, a };
+}
+
+// normalised margins (>= 0 inside) of the simplified catch box; state: h (pin height above rails), y, vh, vy
+function margins(h, y, vh, vy) {
+  const b = P.box, vd = Math.max(0, -vh);
+  const hEnd = h - vd * b.tc;                               // pin height when the arms finish closing
+  const vStop = Math.sqrt(2 * b.nLoad * G0 * b.stroke);
+  return {
+    "side offset": (b.yMax - Math.abs(y)) / b.yMax,
+    "side speed": (b.vyMax - Math.abs(vy)) / b.vyMax,
+    "too high": (b.hMax - h) / b.hMax,
+    "pins reach rails before arms close": (hEnd - b.hMin) / b.hMax,
+    "too fast for the shock absorbers": (vStop - vd) / vStop,
+  };
+}
+const minM = m => Math.min(...Object.values(m));
+
+function fly(opt, keepLog) {
+  const R = rng(opt.seed * 7919 + 13), S = rng(opt.seed * 104729 + 7);
+  let h = 1200 + 10 * R.n(), y = 150 + 20 * R.n(), vh = -110 + 2 * R.n(), vy = -5 + 2 * R.n();
+  let m = P.mDry + P.mProp; const cdA = P.cdA * (1 + 0.1 * R.n()), cdS = P.cdS * (1 + 0.2 * R.n());
+  const thrScale = 1 + 0.01 * R.n();
+  let gh = opt.gust * R.n(), gy = opt.gust * R.n();
+  const phi = Math.exp(-DT / P.gustTau), gs = Math.sqrt(1 - phi * phi);
+  // navigation: slowly drifting position error (Gauss-Markov, tau 300 s) plus small white noise
+  let eh = opt.nav * S.n(), ey = opt.nav * S.n(); const phiN = Math.exp(-DT / 300), gN = Math.sqrt(1 - phiN * phiN);
+  let Fh = m * (G0 + 8), Fy = 0;                             // actual thrust (lagged)
+  let q = quintic(0, [h, y], [vh, vy], [8, 0], P.Tarr, [P.hAim, 0], [-P.vAim, 0]);
+  let next = P.replan, dh = 0, dy = 0, ih = 0, iy = 0, nEng = 3;
+  const A = Math.PI * (P.D / 2) ** 2, As = P.L * P.D;
+  const log = keepLog ? [] : null;
+  let trig = null, minEstSeen = -Infinity, k = 0, failT = opt.fail;
+  for (; k * DT < WIN[1]; k++) {
+    const t = k * DT;
+    if (failT >= 0 && t >= failT && nEng === 3) nEng = 2;
+    // estimate
+    eh = phiN * eh + gN * opt.nav * S.n(); ey = phiN * ey + gN * opt.nav * S.n();
+    const he = h + eh + 0.05 * S.n(), ye = y + ey + 0.05 * S.n(), vhe = vh + 0.02 * S.n(), vye = vy + 0.02 * S.n();
+    // guidance (replan from the estimate)
+    if (t >= next && t < P.Tarr - P.freeze) { const r = evalQ(q, t); q = quintic(t, [he, ye], [vhe, vye], r.a, P.Tarr, [P.hAim, 0], [-P.vAim, 0]); next = t + P.replan; }
+    const r = evalQ(q, t);
+    // tracker with disturbance observer
+    const eph = r.p[0] - he, epy = r.p[1] - ye;
+    let ah = r.a[0] + GV.kp * eph + GV.kd * (r.v[0] - vhe) + GV.ki * ih - dh;
+    let ay = r.a[1] + GH.kp * epy + GH.kd * (r.v[1] - vye) + GH.ki * iy - dy;
+    let Ch = m * (ah + G0), Cy = m * ay;
+    const lim = P.tilt * Math.max(Ch, 1);
+    if (Math.abs(Cy) > lim) Cy = Math.sign(Cy) * lim; else { ih += eph * DT; iy += epy * DT; }
+    // throttle limits on the thrust magnitude
+    const Tmax = nEng * P.Teng * thrScale, Tmin = nEng * P.Teng * P.thrMin * thrScale;
+    let Tc = Math.hypot(Ch, Cy); const sat = Tc > Tmax ? Tmax / Tc : (Tc < Tmin ? Tmin / Math.max(Tc, 1) : 1);
+    Ch *= sat; Cy *= sat;
+    Fh += (DT / P.tau) * (Ch - Fh); Fy += (DT / P.tau) * (Cy - Fy);
+    // aerodynamics: relative air velocity with wind and gusts
+    gh = phi * gh + gs * opt.gust * R.n(); gy = phi * gy + gs * opt.gust * R.n();
+    const rvh = (0 + gh * 0.5) - vh, rvy = (opt.wind + gy) - vy;
+    const Dh = 0.5 * P.rho * cdA * A * Math.abs(rvh) * rvh, Dy = 0.5 * P.rho * cdS * As * Math.abs(rvy) * rvy;
+    const accH = (Fh + Dh) / m - G0, accY = (Fy + Dy) / m;
+    // observer: measured acceleration minus engine acceleration (IMU noise small)
+    const aMh = accH + 0.02 * S.n(), aMy = accY + 0.02 * S.n();
+    dh += (DT / (DT + P.dobTau)) * ((aMh - (Ch / m - G0)) - dh) * 1; dy += (DT / (DT + P.dobTau)) * ((aMy - Cy / m) - dy);
+    if (log && k % 5 === 0) log.push({ t, h, y, vh, vy, he, ye, rh: r.p[0], ry: r.p[1], thr: Math.hypot(Fh, Fy) / (nEng * P.Teng), tilt: Math.atan2(Fy, Fh), nEng });
+    // trigger on the estimate
+    if (t >= WIN[0] && !trig) {
+      const me = margins(he, ye, vhe, vye); const mm = minM(me); minEstSeen = Math.max(minEstSeen, mm);
+      if (mm >= P.margin) { trig = { t, mt: margins(h, y, vh, vy), me }; }
+    }
+    // integrate
+    vh += accH * DT; vy += accY * DT; h += vh * DT; y += vy * DT;
+    m -= Math.hypot(Fh, Fy) / (P.isp * G0) * DT;
+    if (h < -5) break;
+  }
+  let ok = false, why = "";
+  if (!trig && h < -5) why = `The booster fell past the arms at ${(-vh).toFixed(1)} m/s: with ${nEng} engines it could not brake hard enough.`;
+  else if (!trig) why = "The arms never closed: the estimated state did not enter the catch box between 20 and 30 s.";
+  else { const bad = Object.entries(trig.mt).filter(([, v]) => v < 0); ok = bad.length === 0;
+    why = ok ? `Arms closed at ${trig.t.toFixed(2)} s with the true state inside the box (smallest margin ${(100 * minM(trig.mt)).toFixed(0)} %).`
+             : `Arms closed at ${trig.t.toFixed(2)} s on the estimate, but the true state failed: ${bad.map(([k]) => k).join(", ")}.`; }
+  return { ok, why, trig, log, h, y, vh, vy, propUsed: (P.mDry + P.mProp - m) / 1e3 };
+}
+
+// ---------------------------------------------------------------- drawing ------------------
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function hidpi(c) { if (!c._w) { c._w = c.width; c._h = c.height; } const s = window.devicePixelRatio || 1;
+  if (c.width !== c._w * s) { c.width = c._w * s; c.height = c._h * s; } const x = c.getContext("2d"); x.setTransform(s, 0, 0, s, 0, 0); return [x, c._w, c._h]; }
+
+function drawClose(res, idx) {
+  const [x, W, H] = hidpi(document.getElementById("close"));
+  const sky = css("--sky"), ink = css("--ink"), ink2 = css("--ink2"), steel = css("--steel"), acc = css("--accent"), good = css("--good"), bad = css("--bad");
+  x.fillStyle = sky; x.fillRect(0, 0, W, H);
+  const sc = 5, cx = W / 2, rail = H * 0.22;                  // pixels per metre; rail height on screen
+  const Y = yy => cx + yy * sc, Hh = hh => rail - hh * sc;
+  // tower column
+  x.fillStyle = steel; x.globalAlpha = 0.25; x.fillRect(cx + 9 * sc, 0, 4 * sc, H); x.globalAlpha = 1;
+  // catch box
+  const b = P.box; x.strokeStyle = acc; x.setLineDash([4, 3]); x.lineWidth = 1.2;
+  x.strokeRect(Y(-b.yMax), Hh(b.hMax), 2 * b.yMax * sc, (b.hMax - b.hMin) * sc); x.setLineDash([]);
+  x.fillStyle = acc; x.font = "11px " + css("--f-mono"); x.textAlign = "right"; x.fillText("catch box for the pins", Y(-b.yMax) - 40, Hh(b.hMax) + 8); x.textAlign = "left";
+  const L = res.log, s = L[Math.min(idx, L.length - 1)];
+  const closing = res.trig && s.t >= res.trig.t;
+  const armGap = closing ? Math.max(4.5 + 0.5, 7 - (s.t - res.trig.t) / b.tc * 2.0) : 7;
+  // arms (seen end-on: two beams at rail level)
+  x.fillStyle = steel; x.fillRect(Y(-armGap - 8), rail, 8 * sc, 1.6 * sc); x.fillRect(Y(armGap), rail, 8 * sc, 1.6 * sc);
+  x.fillStyle = css("--ink2"); x.font = "11px " + css("--f-mono"); x.fillText("arm", Y(-armGap - 8), rail + 1.6 * sc + 12);
+  // booster: pins are at h; body extends from 40 m below... draw from pin level up 30 m and down 40 m, tilted
+  const inView = Math.abs(s.h) < 45 && Math.abs(s.y) < 55;
+  if (inView) { x.save(); x.translate(Y(s.y), Hh(s.h)); x.rotate(s.tilt);
+  x.fillStyle = css("--panel"); x.strokeStyle = ink; x.lineWidth = 1.2;
+  x.fillRect(-4.5 * sc, -9 * sc, 9 * sc, 71 * sc); x.strokeRect(-4.5 * sc, -9 * sc, 9 * sc, 71 * sc);
+  x.fillStyle = ink; x.fillRect(-5.5 * sc, -0.4 * sc, 1 * sc, 0.8 * sc); x.fillRect(4.5 * sc, -0.4 * sc, 1 * sc, 0.8 * sc);
+  // plume
+  const pl = 6 + 14 * s.thr; x.fillStyle = css("--plume"); x.globalAlpha = 0.75;
+  for (let e = 0; e < s.nEng; e++) { const ex = (e - (s.nEng - 1) / 2) * 1.6 * sc; x.beginPath(); x.moveTo(ex - 0.8 * sc, 62 * sc); x.lineTo(ex + 0.8 * sc, 62 * sc); x.lineTo(ex, (62 + pl) * sc); x.fill(); }
+  x.restore(); }
+  x.globalAlpha = 1;
+  // labels
+  x.fillStyle = ink2; x.font = "11px " + css("--f-mono");
+  x.fillText(`t ${s.t.toFixed(1)} s   pins ${s.h.toFixed(1)} m above rails   side ${s.y.toFixed(2)} m`, 10, 18);
+  x.fillText(`descent ${(-s.vh).toFixed(2)} m/s   side speed ${s.vy.toFixed(2)} m/s   tilt ${(s.tilt * 180 / Math.PI).toFixed(1)}°`, 10, 34);
+  if (closing) { x.fillStyle = res.ok ? good : bad; x.font = "600 13px " + css("--f-body"); x.fillText("arms closing", 10, H - 12); }
+  if (!inView) { x.fillStyle = ink2; x.fillText("booster above the frame: see descent view", 10, H - 30); }
+}
+
+function drawPath(res, idx) {
+  const [x, W, H] = hidpi(document.getElementById("path"));
+  x.fillStyle = css("--sky"); x.fillRect(0, 0, W, H);
+  const pad = 36, hMax = 1300, yMin = -60, yMax = 260;
+  const X = yy => pad + (yy - yMin) / (yMax - yMin) * (W - pad - 10), Yh = hh => H - pad - (hh + 70) / (hMax + 70) * (H - pad - 12);
+  x.strokeStyle = css("--line"); x.lineWidth = 1; x.fillStyle = css("--ink2"); x.font = "10px " + css("--f-mono");
+  for (let hh = 0; hh <= 1200; hh += 300) { x.beginPath(); x.moveTo(pad, Yh(hh)); x.lineTo(W - 10, Yh(hh)); x.stroke(); x.fillText(hh + " m", 2, Yh(hh) + 3); }
+  for (let yy = 0; yy <= 250; yy += 50) x.fillText(yy, X(yy) - 6, H - pad + 14);
+  x.fillText("east of tower (m)", W / 2 - 40, H - 6);
+  x.fillStyle = css("--ground"); x.fillRect(pad, Yh(-60), W - pad - 10, 4);
+  x.fillStyle = css("--steel"); x.fillRect(X(0) + 2, Yh(80), 5, Yh(-60) - Yh(80));
+  const L = res.log;
+  x.strokeStyle = css("--ink2"); x.setLineDash([3, 3]); x.beginPath(); L.forEach((s, i) => i ? x.lineTo(X(s.ry), Yh(s.rh)) : x.moveTo(X(s.ry), Yh(s.rh))); x.stroke(); x.setLineDash([]);
+  x.strokeStyle = css("--accent"); x.lineWidth = 2; x.beginPath();
+  L.slice(0, idx + 1).forEach((s, i) => i ? x.lineTo(X(s.y), Yh(s.h)) : x.moveTo(X(s.y), Yh(s.h))); x.stroke();
+  const s = L[Math.min(idx, L.length - 1)]; x.fillStyle = css("--accent"); x.beginPath(); x.arc(X(s.y), Yh(s.h), 4, 0, 7); x.fill();
+  x.fillStyle = css("--ink2"); x.fillText("dashed: latest plan", W - 120, 20);
+}
+
+function drawStrip(res, idx) {
+  const [x, W, H] = hidpi(document.getElementById("strip"));
+  x.fillStyle = css("--panel"); x.fillRect(0, 0, W, H);
+  const L = res.log, panels = [
+    { k: s => s.y, lab: "side offset of pins (m)", lo: -6, hi: 6, band: P.box.yMax },
+    { k: s => -s.vh, lab: "descent speed (m/s)", lo: 0, hi: 40 },
+    { k: s => 100 * s.thr, lab: "throttle (% of working engines)", lo: 0, hi: 110, band2: [40, 100] }];
+  const pw = (W - 20) / 3;
+  panels.forEach((p, j) => {
+    const x0 = 10 + j * pw + 28, w = pw - 40, y0 = 22, h = H - 50;
+    const X = t => x0 + t / WIN[1] * w, Yv = v => y0 + h - (Math.min(Math.max(v, p.lo), p.hi) - p.lo) / (p.hi - p.lo) * h;
+    x.strokeStyle = css("--line"); x.strokeRect(x0, y0, w, h);
+    x.fillStyle = css("--ink2"); x.font = "10px " + css("--f-mono");
+    x.fillText(p.lab, x0, 14); x.fillText(p.hi, x0 - 26, y0 + 8); x.fillText(p.lo, x0 - 26, y0 + h);
+    [0, 10, 20, 30].forEach(t => x.fillText(t + " s", X(t) - 8, y0 + h + 14));
+    x.fillStyle = css("--accent"); x.globalAlpha = 0.12;
+    if (p.band) x.fillRect(x0, Yv(p.band), w, Yv(-p.band) - Yv(p.band));
+    if (p.band2) x.fillRect(x0, Yv(p.band2[1]), w, Yv(p.band2[0]) - Yv(p.band2[1]));
+    x.fillRect(X(WIN[0]), y0, X(WIN[1]) - X(WIN[0]), h); x.globalAlpha = 1;
+    x.strokeStyle = css("--steel"); x.lineWidth = 1.5; x.beginPath();
+    L.slice(0, idx + 1).forEach((s, i) => i ? x.lineTo(X(s.t), Yv(p.k(s))) : x.moveTo(X(s.t), Yv(p.k(s)))); x.stroke();
+    if (res.trig && L[Math.min(idx, L.length - 1)].t >= res.trig.t) { x.strokeStyle = css("--accent"); x.beginPath(); x.moveTo(X(res.trig.t), y0); x.lineTo(X(res.trig.t), y0 + h); x.stroke(); }
+  });
+}
+
+// ---------------------------------------------------------------- UI -----------------------
+const $ = id => document.getElementById(id);
+const opts = () => ({ wind: +$("wind").value, gust: +$("gust").value, nav: +$("nav").value, fail: +$("eng").value, seed: Math.max(0, Math.floor(+$("seed").value || 0)) });
+function labels() { $("windOut").textContent = `${(+$("wind").value).toFixed(0)} m/s`; $("gustOut").textContent = `${(+$("gust").value).toFixed(2)} m/s`; $("navOut").textContent = `${(+$("nav").value).toFixed(1)} m`; }
+["wind", "gust", "nav"].forEach(id => $(id).addEventListener("input", labels)); labels();
+
+let anim = null, current = null;
+function show(res, idx) { drawClose(res, idx); drawPath(res, idx); drawStrip(res, idx); }
+function finish(res) {
+  $("chip").textContent = res.ok ? "Caught" : "Missed"; $("chip").className = "chip " + (res.ok ? "ok" : "no"); $("reason").textContent = res.why;
+  const t = res.trig, items = [
+    ["arm-closing time", t ? t.t.toFixed(2) + " s" : "never"],
+    ["pins above rails", t ? (res.log.find(s => s.t >= t.t - 1e-9) || res.log.at(-1)).h.toFixed(2) + " m" : "--"],
+    ["smallest true margin", t ? (100 * minM(t.mt)).toFixed(0) + " %" : "--"],
+    ["propellant used", res.propUsed.toFixed(1) + " t"]];
+  $("readout").innerHTML = items.map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join("");
+}
+function run() {
+  cancelAnimationFrame(anim); current = fly(opts(), true);
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const n = current.log.length; let i = reduce ? n - 1 : 0, last = performance.now();
+  $("chip").textContent = "Flying"; $("chip").className = "chip"; $("reason").textContent = "";
+  const step = now => { i = Math.min(n - 1, i + Math.max(1, Math.round((now - last) / 1000 * 20 * 2.5))); last = now; show(current, i);
+    if (i < n - 1) anim = requestAnimationFrame(step); else finish(current); };
+  if (reduce) { show(current, i); finish(current); } else anim = requestAnimationFrame(step);
+}
+function batch() {
+  const o = opts(); $("batch").disabled = true; $("batchOut").textContent = "Flying 200 seeds…";
+  setTimeout(() => { let ok = 0; const fails = {};
+    for (let s = 0; s < 200; s++) { const r = fly({ ...o, seed: s }, false); if (r.ok) ok++; else { const k = r.trig ? "true state outside box" : "arms never closed"; fails[k] = (fails[k] || 0) + 1; } }
+    $("batchOut").textContent = `200-seed success rate: ${(ok / 2).toFixed(1)} %` + (Object.keys(fails).length ? ` (${Object.entries(fails).map(([k, v]) => `${v} ${k}`).join(", ")})` : "");
+    $("batch").disabled = false; }, 30);
+}
+$("run").addEventListener("click", run); $("batch").addEventListener("click", batch);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => current && show(current, current.log.length - 1));
+run();
+})();
+</script>

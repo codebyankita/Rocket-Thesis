@@ -1,0 +1,113 @@
+%% ============================================================================
+%% Chapter 5: Atmosphere, Aerodynamics and Heating
+%% Label: Supporting. Writing phase: 2.
+%% Code: sim/atmosphere.py, thesis/ch05/figures/make_ch05.py. Macros: \Ny.
+%% ============================================================================
+\input{ch05/ch05_numbers}
+
+\chapter{Atmosphere, Aerodynamics and Heating}
+\label{ch:05}
+\chapterstatus{Supporting}{2}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+Put your hand out of the window of a moving car. At walking speed you feel nothing; on the highway the air pushes your hand back hard, and if you tilt it, it rises. The force grows with the \emph{square} of the speed and with how thick the air is. A rocket meets the same air twice: going up, when it must push through the thick lower layers, and coming down, when the air is the main brake and also the main source of heat.
+
+This chapter explains the air the rocket flies through (the standard atmosphere), the numbers engineers watch (Mach number and dynamic pressure), the forces the air makes (drag and lift), how a falling booster steers with grid fins, why it gets hot, and how we model wind.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The simulator of Chapter~\ref{ch:16} uses this atmosphere, this drag model and this gust model. Wind is the largest disturbance at the catch (Chapter~\ref{ch:16}, Section~\ref{sec:16:closed}), and the stability of a booster falling engines-first explains why it can be steered at all.
+
+% ----------------------------------------------------------------------------
+\section{The standard atmosphere}
+\label{sec:05:atm}
+
+The main point: the air's temperature, pressure and density change with height in a known, average way; we use the US Standard Atmosphere 1976.
+
+The US Standard Atmosphere 1976 (US76) divides the air below \SI{86}{km} into layers in which the temperature changes linearly with (geopotential) height \cite{us76}. Pressure then follows from hydrostatic balance, $dp/dh = -\rho g$, and density from the ideal-gas law, $\rho = p/(R T)$. Our code \texttt{sim/atmosphere.py} implements this (Chapter~\ref{ch:physics}). It reproduces the published layer-base pressures at 11, 20, 32 and \SI{47}{km} to within \NyusErr\,\% \tagM.
+
+Two facts matter most for this thesis (\cref{fig:05:atm}). First, density falls roughly tenfold for every \SI{16}{km} of height, so a booster coming down at \SI{60}{km} feels almost no air and at \SI{10}{km} a lot. Second, the temperature, and with it the speed of sound, varies with height, so the same speed is a different Mach number at different heights.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig05_atmosphere}
+  \caption{(a, b) US Standard Atmosphere 1976, temperature and density. (c) Dynamic pressure and Mach number of the first stage in the Chapter~\ref{ch:physics} ascent model; dotted: max-Q \tagM.}
+  \label{fig:05:atm}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\section{Mach number, dynamic pressure and max-Q}
+\label{sec:05:q}
+
+The main point: aerodynamic loads scale with the dynamic pressure $q = \tfrac12\rho v^2$; during ascent it rises as the rocket speeds up and then falls as the air thins, peaking at ``max-Q''.
+
+The \emph{Mach number} $M = v/a$ compares the speed with the local speed of sound $a$. Around $M = 1$ shock waves form and the flow changes character. The \emph{dynamic pressure} $q = \tfrac12\rho v^2$ (in pascals) is the pressure the air would exert if it were brought to rest; drag, lift and aerodynamic moments are all proportional to it.
+
+In the Chapter~\ref{ch:physics} ascent model, the first stage passes Mach~1 at \SI{\NytMachOne}{s} (\SI{\NyhMachOne}{km}) and reaches maximum dynamic pressure, max-Q, of \SI{\NymaxQ}{kPa} at \SI{\NytMaxQ}{s}, at \SI{\NyhMaxQ}{km} and Mach \NymachMaxQ\ \tagM. A published Falcon~9 timeline puts max-Q at T+1:13, ``a few seconds after surpassing the speed of sound'' \cite{sfn2020timeline} \tagE, the same order as our simple model. Rockets often throttle down around max-Q to limit structural loads.
+
+% ----------------------------------------------------------------------------
+\section{Drag, lift, centre of pressure and centre of mass}
+\label{sec:05:forces}
+
+The main point: the air's force acts at the centre of pressure; if that point is behind the centre of mass (seen from the direction of travel), the vehicle is stable like an arrow.
+
+The axial (drag) force is $D = q\,C_D A$ and the normal (side) force at an angle of attack $\alpha$ is $N = q\,C_N A$, with reference area $A$ and coefficients that depend on shape, Mach number and $\alpha$. Chapter~\ref{ch:16} uses a slender-body plus crossflow form for $C_N$ \cite{jorgensen1977} with coefficients we assumed \tagA.
+
+\paragraph{Terminal speed.} With no engine, a falling body accelerates until drag equals weight: $v_t = \sqrt{2mg/(\rho C_D A)}$. For an empty Super Heavy-class booster (\SI{275}{t}, \SI{9}{m} diameter, $C_D = 1.2$ \tagA) at sea level, $v_t \approx \SI{\NyvTermSL}{m/s}$ \tagM. A booster cannot simply fall to the tower; a landing burn must remove this speed in the last kilometre (Chapter~\ref{ch:physics}).
+
+\paragraph{Stability of a booster falling engines-first.} The \emph{centre of pressure} (CP) is the point where the total aerodynamic force acts; the \emph{centre of mass} (CoM) is where gravity acts. If the CP lies behind the CoM along the direction of travel, any small angle of attack makes a moment that turns the nose back into the wind: the vehicle is statically stable, like an arrow with feathers at the back. An empty booster falls engines-first. Its heavy engines put the CoM low, near the leading end, and the grid fins at the top add area at the trailing end, which moves the CP back. Both effects help stability \tagA\ (a qualitative argument; the simulator places the CP \SI{10}{m} above the CoM, Chapter~\ref{ch:16}).
+
+% ----------------------------------------------------------------------------
+\section{How grid fins steer a falling booster}
+\label{sec:05:gridfins}
+
+The main point: a grid fin is a box of many short, thin plates; it gives large control force for a small hinge moment and folds flat against the body.
+
+Grid fins were developed in the Soviet Union in the 1950s and used on missiles and the Soyuz launch escape system \cite{wiki_gridfin} \tagE. Because the flow passes through many short cells instead of along one long fin, the \emph{chord} is short, so the aerodynamic moment about the hinge (the force the actuator must hold) is small. Their weakness is the transonic range: at transonic speeds a shock can form inside the cells, so much of the air flows around the fin instead of through it, and drag rises \cite{wiki_gridfin} \tagE.
+
+SpaceX first tested grid fins in 2014 on a reusable first-stage demonstrator and used them on Falcon~9's first landing in December 2015 \cite{wiki_gridfin} \tagE. The first aluminium fins ``had to be replaced after each flight'' and could catch fire during entry; titanium fins, ``cast in a single piece'', flew from June 2017, are ``slightly heavier'' but give ``more control authority'' and ``can be reused indefinitely with no touch ups'' (Elon Musk, quoted in \cite{sfn2017fins}) \tagE. Super Heavy Block~3 has three larger grid fins, about 1.5 times the earlier size, combined with the catch points \cite{wiki_superheavy} \tagE\ (Chapter~\ref{ch:17}). How much force grid fins give along a descent, compared with the engines, is computed in Chapter~\ref{ch:14}: they are strong at high dynamic pressure and nearly useless in the last seconds before the catch, when the booster is slow.
+
+% ----------------------------------------------------------------------------
+\section{Re-entry heating and thermal protection}
+\label{sec:05:heat}
+
+The main point: heating grows with the \emph{cube} of speed, so a few hundred metres per second less at entry cuts the peak heat substantially.
+
+For a blunt body, the convective heat flux at the stagnation point is approximately \cite{sutton1971}
+\begin{equation}
+  \dot q_s \approx k\,\sqrt{\rho / r_n}\; v^3 ,
+  \label{eq:05:sg}
+\end{equation}
+with nose radius $r_n$ and $k \approx \num{1.74e-4}$ in SI units for air, as commonly quoted from Sutton and Graves \tagE. The cube of the speed is the key.
+
+\paragraph{Example.} \Cref{fig:05:falling} drops the empty booster vertically from \SI{70}{km} with no burn, starting at 0.6, 1.2 or \SI{2.0}{km/s} \tagA, with $r_n = \SI{4.5}{m}$ \tagA. Peak heat flux is about \SI{\NyheatS}{kW/m^2}, \SI{\NyheatM}{kW/m^2} and \SI{\NyheatF}{kW/m^2}, and peak deceleration about \NygS, \NygM and \NygF\,$g$ \tagM. Going from 1.2 to \SI{2.0}{km/s} multiplies the peak heating by \NyheatRatio. This is why a booster slows down before or during entry: Falcon~9 does an ``entry burn to slow down for landing'' \cite{sfn2020timeline} \tagE, which also protects the engines and fins. A purely vertical fall is a crude case (real boosters arrive on a curved path); the numbers show the trend, not real loads.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig05_falling}
+  \caption{Empty booster falling vertically from \SI{70}{km} without engines, for three starting speeds \tagA. (a) Speed, with the terminal speed (dotted). (b) Stagnation heat flux, Sutton--Graves \eqref{eq:05:sg}. (c) Drag deceleration \tagM.}
+  \label{fig:05:falling}
+\end{figure}
+
+Thermal protection options are: \emph{heat sinks} (thick metal that absorbs heat), \emph{radiative} surfaces that get hot and radiate (Merlin Vacuum's niobium nozzle, Chapter~\ref{ch:03}), \emph{ablators} that char away, and \emph{tiles} (Starship's upper stage). A booster mostly relies on low entry speed, metal structure and local shielding.
+
+% ----------------------------------------------------------------------------
+\section{Wind and gust models}
+\label{sec:05:wind}
+
+The main point: we model wind as a steady part plus random gusts with a set size and ``memory''; this is simple but captures what matters for the catch.
+
+The simulator's gust in each direction is a first-order Gauss--Markov process,
+\begin{equation}
+  g_{k+1} = \phi\, g_k + \sqrt{1-\phi^2}\,\sigma\,w_k, \qquad \phi = e^{-\Delta t/\tau},
+  \label{eq:05:gm}
+\end{equation}
+with white noise $w_k$, standard deviation $\sigma = \SI{1.5}{m/s}$ and correlation time $\tau = \SI{5}{s}$ \tagA\ (Chapter~\ref{ch:16}); vertical gusts are scaled by 0.3. Its spectrum is flat at low frequency and falls as $1/f^2$ above $1/(2\pi\tau)$ (\cref{fig:05:gust}). Aircraft engineering uses richer turbulence spectra, such as the Dryden and von Kármán models of the US military flying-qualities specification \cite{milf8785c}, whose parameters depend on height and on how rough the weather is. For the last \SI{25}{s} at a single height, the first-order model is a reasonable approximation, but the gust size and memory are assumptions; Chapter~\ref{ch:19} tests sensitivity to the steady wind.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig05_gust}
+  \caption{The simulator's gust model. (a) One record. (b) Spectrum of a 10-minute record against the theoretical first-order spectrum \tagM.}
+  \label{fig:05:gust}
+\end{figure}
+
+% ----------------------------------------------------------------------------

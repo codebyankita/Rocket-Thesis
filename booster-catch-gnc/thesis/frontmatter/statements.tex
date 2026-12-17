@@ -1,0 +1,14 @@
+\chapter*{Statements}
+\addcontentsline{toc}{chapter}{Statements}
+
+\section*{Public, modelled and assumed information}
+SpaceX's flight software, guidance algorithms, trajectories and most vehicle masses are proprietary. This thesis never presents a model as SpaceX's real design. Model vehicles are labelled ``class'' vehicles (for example a ``Falcon~9-class reference vehicle''): their numbers are close to public figures, but they are models. Every number carries a claim label (see \emph{How to Read This Thesis}), and every chapter has a claims ledger in the repository (\texttt{docs/}).
+
+\section*{Research design fixed in advance}
+The research question, hypotheses H1 and H2, the success criteria of a catch, the metrics, the dispersion model, the sample size and the random seeds are written to a pre-registration file in the repository \emph{before} any Monte Carlo result is generated (Chapter~\ref{ch:19}). A negative result is reported in full. Later changes are listed as dated amendments in the pre-registration file (Chapter~\ref{ch:19}).
+
+\section*{Reproducibility}
+Every figure, table and model number can be regenerated from the repository: \texttt{make all} rebuilds them from the saved simulation logs, and \texttt{make ch18-tune ch19-campaign} reruns the long simulations (several hours on two cores). Model numbers in the text are LaTeX macros written by the code, so the text cannot drift from the code. Appendix~\ref{app:E} lists the command for each figure.
+
+\section*{Use of AI assistance}
+The authors used an AI assistant (Claude, by Anthropic) for literature search, drafting, code, figures and review. The authors directed the work, checked the derivations and sources, and take full responsibility for the content. Every web source was opened and checked against the claim it supports; books and papers that could not be read in full are cited for what we could confirm, and the bibliography notes where a source was cited by name only. Claims that could not be verified are labelled as such.

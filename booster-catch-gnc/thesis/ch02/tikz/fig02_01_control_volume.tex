@@ -1,0 +1,33 @@
+% Figure 2.1: control volume around a rocket engine, used to derive the thrust equation.
+\begin{tikzpicture}[>=Stealth, font=\small]
+  % Chamber and nozzle outline (upper and lower walls)
+  \draw[thick, fill=gray!12]
+    (0,1.1) -- (2.2,1.1) .. controls (2.9,1.1) and (3.0,0.45) .. (3.4,0.45)
+    .. controls (4.2,0.45) and (5.6,1.0) .. (6.6,1.55)
+    -- (6.6,-1.55)
+    .. controls (5.6,-1.0) and (4.2,-0.45) .. (3.4,-0.45)
+    .. controls (3.0,-0.45) and (2.9,-1.1) .. (2.2,-1.1) -- (0,-1.1) -- cycle;
+  % Injector plate
+  \draw[very thick] (0,1.1) -- (0,-1.1);
+  \node[align=center] at (1.1,0) {combustion\\chamber};
+  \node[below] at (3.4,-0.5) {throat};
+  \draw[dashed] (6.6,1.55) -- (6.6,-1.55);
+  \node[align=center, font=\footnotesize] at (5.4,0) {nozzle};
+  % Exit-plane quantities
+  \node[right, align=left] at (6.75,1.75) {exit plane\\area $A_e$, pressure $p_e$};
+  \foreach \y in {-1.0,-0.5,0,0.5,1.0}
+    \draw[->, thick, blue!70!black] (6.7,\y) -- (7.7,\y);
+  \node[right, blue!70!black] at (7.8,0) {$\dot m$, $v_e$};
+  % Control volume
+  \draw[red!70!black, dash pattern=on 4pt off 2pt, thick] (-0.35,2.1) rectangle (6.6,-2.1);
+  \node[red!70!black, below left] at (6.6,-2.1) {control volume};
+  % Ambient pressure arrows on the outside surface
+  \foreach \x in {0.6,1.8,3.0,4.2,5.4}
+    \draw[->, gray!70!black] (\x,2.65) -- (\x,2.15);
+  \foreach \x in {0.6,1.8,3.0}
+    \draw[->, gray!70!black] (\x,-2.65) -- (\x,-2.15);
+  \node[gray!70!black, right] at (5.6,2.6) {ambient pressure $p_a$};
+  % Thrust on the vehicle
+  \draw[->, line width=1.6pt] (-0.6,0) -- (-2.1,0) node[midway, above] {$F$};
+  \node[below, font=\footnotesize, align=center] at (-1.35,-0.1) {thrust on\\vehicle};
+\end{tikzpicture}

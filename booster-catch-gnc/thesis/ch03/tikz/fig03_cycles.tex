@@ -1,0 +1,68 @@
+% Figure 3.2: four engine cycles, schematic. F = fuel, O = oxidizer, P = pump, T = turbine.
+\begin{tikzpicture}[>=Stealth, font=\scriptsize,
+  tank/.style={draw, rounded corners=2pt, minimum width=0.75cm, minimum height=0.55cm, fill=gray!10},
+  pump/.style={draw, circle, minimum size=0.45cm, inner sep=0pt, fill=blue!8},
+  turb/.style={draw, trapezium, trapezium angle=70, minimum width=0.5cm, minimum height=0.4cm, inner sep=1pt, fill=orange!15},
+  burn/.style={draw, minimum width=0.7cm, minimum height=0.45cm, fill=red!10, align=center},
+  chamb/.style={draw, minimum width=0.9cm, minimum height=0.6cm, fill=red!18, align=center},
+  flow/.style={->, thick}, hot/.style={->, thick, red!70!black}]
+  % ---------- (a) pressure-fed ----------
+  \begin{scope}
+    \node[tank] (o) at (0,1.6) {O}; \node[tank] (f) at (1.6,1.6) {F};
+    \node[tank, fill=green!10] (he) at (0.8,2.6) {He};
+    \node[chamb] (c) at (0.8,0) {chamber};
+    \draw[flow] (he) -- (o); \draw[flow] (he) -- (f);
+    \draw[flow] (o) -- (c); \draw[flow] (f) -- (c);
+    \draw[hot] (c) -- ++(0,-0.75);
+    \node at (0.8,-1.35) [align=center] {(a) pressure-fed\\(small engines)};
+  \end{scope}
+  % ---------- (b) gas generator ----------
+  \begin{scope}[xshift=3.6cm]
+    \node[tank] (o) at (0,2.6) {O}; \node[tank] (f) at (1.8,2.6) {F};
+    \node[pump] (po) at (0,1.6) {P}; \node[pump] (pf) at (1.8,1.6) {P};
+    \node[turb] (t) at (0.9,1.6) {T};
+    \draw[thick] (po) -- (t) -- (pf);
+    \node[burn] (gg) at (0.9,0.75) {GG};
+    \node[chamb] (c) at (0.9,-0.15) {chamber};
+    \draw[flow] (o) -- (po); \draw[flow] (f) -- (pf);
+    \draw[flow] (po) |- (c.west); \draw[flow] (pf) |- (c.east);
+    \draw[flow, gray] (po.south east) -- (gg.north west); \draw[flow, gray] (pf.south west) -- (gg.north east);
+    \draw[hot] (gg) -- (t);
+    \draw[hot] (t.north) -- ++(0,0.5) node[above, align=center] {exhaust\\dumped};
+    \draw[hot] (c) -- ++(0,-0.75);
+    \node at (0.9,-1.35) [align=center] {(b) gas generator\\(Merlin)};
+  \end{scope}
+  % ---------- (c) staged combustion ----------
+  \begin{scope}[xshift=7.6cm]
+    \node[tank] (o) at (0,2.6) {O}; \node[tank] (f) at (1.8,2.6) {F};
+    \node[pump] (po) at (0,1.6) {P}; \node[pump] (pf) at (1.8,1.6) {P};
+    \node[turb] (t) at (0.9,1.6) {T};
+    \draw[thick] (po) -- (t) -- (pf);
+    \node[burn] (pb) at (0.9,0.75) {pre-\\burner};
+    \node[chamb] (c) at (0.9,-0.15) {chamber};
+    \draw[flow] (o) -- (po); \draw[flow] (f) -- (pf);
+    \draw[flow] (po) |- (c.west); \draw[flow] (pf) -- (pb.east);
+    \draw[flow, gray] (po.south east) -- (pb.north west);
+    \draw[hot] (pb) -- (t);
+    \draw[hot] (t.north) to[out=90, in=0] ++(-0.25,0.45) to[out=180, in=90] ++(-1.0,-0.8) |- (c.north west);
+    \draw[hot] (c) -- ++(0,-0.75);
+    \node at (0.9,-1.35) [align=center] {(c) staged combustion\\(RS-25)};
+  \end{scope}
+  % ---------- (d) full-flow staged combustion ----------
+  \begin{scope}[xshift=11.6cm]
+    \node[tank] (o) at (0,2.6) {O}; \node[tank] (f) at (2.6,2.6) {F};
+    \node[pump] (po) at (0,1.6) {P}; \node[pump] (pf) at (2.6,1.6) {P};
+    \node[turb] (to) at (0.8,1.6) {T}; \node[turb] (tf) at (1.8,1.6) {T};
+    \draw[thick] (po) -- (to); \draw[thick] (tf) -- (pf);
+    \node[burn] (pbo) at (0.4,0.6) {O-rich\\PB}; \node[burn] (pbf) at (2.2,0.6) {F-rich\\PB};
+    \node[chamb] (c) at (1.3,-0.45) {chamber};
+    \draw[flow] (o) -- (po); \draw[flow] (f) -- (pf);
+    \draw[flow] (po) -- (pbo); \draw[flow] (pf) -- (pbf);
+    \draw[flow, gray] (pf.south west) -- (pbo.north east); \draw[flow, gray] (po.south east) -- (pbf.north west);
+    \draw[hot] (pbo) -- (to); \draw[hot] (pbf) -- (tf);
+    \draw[hot] (to.south) .. controls (1.0,0.1) .. (c.north west);
+    \draw[hot] (tf.south) .. controls (1.6,0.1) .. (c.north east);
+    \draw[hot] (c) -- ++(0,-0.5);
+    \node at (1.3,-1.35) [align=center] {(d) full-flow staged\\combustion (Raptor)};
+  \end{scope}
+\end{tikzpicture}

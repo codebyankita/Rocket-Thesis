@@ -1,0 +1,121 @@
+geom_e_stab_lo: 60/600 flights, 192 s
+geom_e_stab_lo: 120/600 flights, 430 s
+geom_e_stab_lo: 180/600 flights, 636 s
+geom_e_stab_lo: 240/600 flights, 851 s
+geom_e_stab_lo: 300/600 flights, 1077 s
+geom_e_stab_lo: 360/600 flights, 1277 s
+geom_e_stab_lo: 420/600 flights, 1488 s
+geom_e_stab_lo: 480/600 flights, 1700 s
+geom_e_stab_lo: 540/600 flights, 1908 s
+geom_e_stab_lo: 600/600 flights, 2110 s
+geom_e_stab_lo: done
+geom_e_stab_hi: 60/600 flights, 228 s
+geom_e_stab_hi: 120/600 flights, 448 s
+geom_e_stab_hi: 180/600 flights, 658 s
+geom_e_stab_hi: 240/600 flights, 863 s
+geom_e_stab_hi: 300/600 flights, 1018 s
+geom_e_stab_hi: 360/600 flights, 1126 s
+geom_e_stab_hi: 420/600 flights, 1225 s
+geom_e_stab_hi: 480/600 flights, 1328 s
+geom_e_stab_hi: 540/600 flights, 1434 s
+geom_e_stab_hi: 600/600 flights, 1528 s
+geom_e_stab_hi: done
+geom_stroke_lo: 60/600 flights, 104 s
+geom_stroke_lo: 120/600 flights, 198 s
+geom_stroke_lo: 180/600 flights, 298 s
+geom_stroke_lo: 240/600 flights, 397 s
+geom_stroke_lo: 300/600 flights, 490 s
+geom_stroke_lo: 360/600 flights, 595 s
+geom_stroke_lo: 420/600 flights, 706 s
+geom_stroke_lo: 480/600 flights, 812 s
+geom_stroke_lo: 540/600 flights, 902 s
+geom_stroke_lo: 600/600 flights, 1000 s
+geom_stroke_lo: done
+geom_stroke_hi: 60/600 flights, 99 s
+geom_stroke_hi: 120/600 flights, 197 s
+geom_stroke_hi: 180/600 flights, 294 s
+geom_stroke_hi: 240/600 flights, 396 s
+geom_stroke_hi: 300/600 flights, 500 s
+geom_stroke_hi: 360/600 flights, 598 s
+geom_stroke_hi: 420/600 flights, 700 s
+geom_stroke_hi: 480/600 flights, 794 s
+geom_stroke_hi: 540/600 flights, 903 s
+geom_stroke_hi: 600/600 flights, 995 s
+geom_stroke_hi: done
+geom_t_c_lo: 60/600 flights, 109 s
+geom_t_c_lo: 120/600 flights, 204 s
+geom_t_c_lo: 180/600 flights, 298 s
+geom_t_c_lo: 240/600 flights, 397 s
+geom_t_c_lo: 300/600 flights, 498 s
+geom_t_c_lo: 360/600 flights, 585 s
+geom_t_c_lo: 420/600 flights, 674 s
+geom_t_c_lo: 480/600 flights, 762 s
+geom_t_c_lo: 540/600 flights, 860 s
+geom_t_c_lo: 600/600 flights, 950 s
+geom_t_c_lo: done
+geom_t_c_hi: 60/600 flights, 110 s
+geom_t_c_hi: 120/600 flights, 215 s
+geom_t_c_hi: 180/600 flights, 315 s
+geom_t_c_hi: 240/600 flights, 418 s
+geom_t_c_hi: 300/600 flights, 521 s
+geom_t_c_hi: 360/600 flights, 621 s
+geom_t_c_hi: 420/600 flights, 727 s
+geom_t_c_hi: 480/600 flights, 831 s
+geom_t_c_hi: 540/600 flights, 935 s
+geom_t_c_hi: 600/600 flights, 1032 s
+geom_t_c_hi: done
+sps: 60/600 flights, 91 s
+sps: 120/600 flights, 184 s
+sps: 180/600 flights, 272 s
+sps: 240/600 flights, 368 s
+sps: 300/600 flights, 474 s
+sps: 360/600 flights, 569 s
+sps: 420/600 flights, 667 s
+sps: 480/600 flights, 774 s
+sps: 540/600 flights, 877 s
+sps: 600/600 flights, 973 s
+sps: done
+wind_0: 60/600 flights, 93 s
+wind_0: 120/600 flights, 181 s
+wind_0: 180/600 flights, 279 s
+wind_0: 240/600 flights, 371 s
+wind_0: 300/600 flights, 475 s
+wind_0: 360/600 flights, 569 s
+wind_0: 420/600 flights, 670 s
+wind_0: 480/600 flights, 771 s
+wind_0: 540/600 flights, 863 s
+wind_0: 600/600 flights, 956 s
+wind_0: done
+wind_5: 60/600 flights, 95 s
+wind_5: 120/600 flights, 195 s
+wind_5: 180/600 flights, 292 s
+wind_5: 240/600 flights, 388 s
+wind_5: 300/600 flights, 492 s
+wind_5: 360/600 flights, 593 s
+wind_5: 420/600 flights, 694 s
+wind_5: 480/600 flights, 786 s
+wind_5: 540/600 flights, 881 s
+wind_5: 600/600 flights, 974 s
+wind_5: done
+wind_10: 60/600 flights, 95 s
+wind_10: 120/600 flights, 197 s
+wind_10: 180/600 flights, 291 s
+wind_10: 240/600 flights, 390 s
+wind_10: 300/600 flights, 486 s
+wind_10: 360/600 flights, 583 s
+wind_10: 420/600 flights, 689 s
+wind_10: 480/600 flights, 784 s
+wind_10: 540/600 flights, 890 s
+wind_10: 600/600 flights, 980 s
+wind_10: done
+wind_15: 60/600 flights, 108 s
+wind_15: 120/600 flights, 217 s
+wind_15: 180/600 flights, 323 s
+wind_15: 240/600 flights, 427 s
+wind_15: 300/600 flights, 532 s
+wind_15: 360/600 flights, 628 s
+wind_15: 420/600 flights, 727 s
+wind_15: 480/600 flights, 833 s
+wind_15: 540/600 flights, 939 s
+wind_15: 600/600 flights, 1042 s
+wind_15: done

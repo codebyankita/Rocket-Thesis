@@ -1,0 +1,107 @@
+%% ============================================================================
+%% Chapter 4: Anatomy, Structures and Manufacturing
+%% Label: Supporting. Writing phase: 2.
+%% Code: thesis/ch04/figures/make_ch04.py. Macros: \No.
+%% ============================================================================
+\input{ch04/ch04_numbers}
+
+\chapter{Anatomy, Structures and Manufacturing}
+\label{ch:04}
+\chapterstatus{Supporting}{2}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+A large rocket stage is mostly two thin metal cans of very cold liquid, stacked on top of each other, with engines at the bottom. The walls are thinner, compared with the size of the can, than the walls of a soft-drink can. They stay rigid the same way an unopened drink can does: the pressure inside pushes them out. This chapter names the parts of a booster, explains how its loads travel through the structure, compares the materials SpaceX has used (aluminium-lithium, carbon composites, stainless steel), and describes the pipes, pressure systems and hardware that let a booster separate, land, or be caught.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The catch loads (Chapter~\ref{ch:17}) go into the booster through its catch pins and the tank wall, and the mass and centre of mass used in Chapters~\ref{ch:14} and \ref{ch:16} come from the structure. Several real failures discussed here also show why engineering margins matter.
+
+% ----------------------------------------------------------------------------
+\section{Parts of a launch vehicle, named and explained}
+\label{sec:04:parts}
+
+\begin{figure}[t]
+  \centering
+  \resizebox{0.62\textwidth}{!}{\input{ch04/tikz/fig04_anatomy}}
+  \caption{Parts of a Super Heavy-class booster (schematic, not to scale). From the bottom: engines, liquid-oxygen tank, liquid-methane tank, interstage \cite{wiki_superheavy} \tagE.}
+  \label{fig:04:anatomy}
+\end{figure}
+
+\Cref{fig:04:anatomy} names the main parts of a reusable booster. On Super Heavy the sections are, from the bottom, the engines, the liquid-oxygen (LOX) tank, the liquid-methane tank and the interstage \cite{wiki_superheavy} \tagE. The \emph{engine section} holds the thrust structure that carries the engines' push into the tank walls, the gimbal actuators and the thrusters. The \emph{tanks} hold the propellants; dome-shaped ends (\emph{domes}) close them. The \emph{interstage} connects the booster to the upper stage and carries the grid fins and the catch points (Chapter~\ref{ch:17}). Super Heavy also has four \emph{chines}, long fairings on the outside of the LOX tank, which give some lift in descent and house batteries, gas bottles for spinning up the turbopumps and fire-suppression tanks \cite{wiki_superheavy} \tagE.
+
+% ----------------------------------------------------------------------------
+\section{Tanks, domes, common bulkheads and load paths}
+\label{sec:04:tanks}
+
+The main point: the tank wall is the main structure; internal pressure keeps it stiff, and a shared dome between the tanks saves length and mass.
+
+\paragraph{Common bulkhead.} On both Falcon~9 and Super Heavy one dome serves both tanks: a \emph{common bulkhead} or common dome. It saves the length (and mass) of a separate inter-tank section, at the cost of a wall that must hold the pressure difference between two very cold liquids at different temperatures. Super Heavy's common dome is a single part, made more elliptical after the second flight test \cite{wiki_superheavy} \tagE.
+
+\paragraph{Pressure stabilisation.} A thin cylinder of radius $r$ and wall thickness $t$, with internal pressure $p$, carries a \emph{hoop} (around) stress $\sigma_h = pr/t$ and an \emph{axial} stress $pr/(2t)$ in tension. An axial compressive load $F$ (the weight of the stack above, times the acceleration) adds $-F/(2\pi r t)$ to the axial stress \cite{sutton2017}. Starship's tank rings are reported as \SI{9}{m} in diameter with a \SI{3.97}{mm} wall \cite{wiki_starship} \tagE, a ratio of radius to thickness of more than 1000.
+
+\paragraph{Worked example.} Take an axial load of \SI{\NoF}{MN} at the bottom of the booster's oxygen tank near liftoff: about \SI{2500}{t} above it at 1.5\,$g$ \tagA. Without pressure, the wall would carry a compressive stress of \SI{\NosigmaC}{MPa}, and a wall this thin would buckle long before that. With internal pressure the picture changes (\cref{fig:04:stress}) \tagM: at about \SI{\NopZero}{bar} the pressure cancels the compression entirely; at 4 and \SI{6}{bar} the axial stress is \SI{\Noaxb}{MPa} and \SI{\Noaxc}{MPa}, while the hoop stress rises to \SI{\Nohoopb}{MPa} and \SI{\Nohoopc}{MPa}. The real tank pressures and the steel's strength are not public; the example shows the mechanism, not the real margins.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.62\textwidth]{fig04_stress}
+  \caption{Wall stresses in a \SI{9}{m}, \SI{3.97}{mm} tank \cite{wiki_starship} \tagE\ with an assumed compressive load of \SI{\NoF}{MN} \tagA. Positive: tension \tagM.}
+  \label{fig:04:stress}
+\end{figure}
+
+\paragraph{Load paths.} Each load must travel through the structure to where it is resisted. Engine thrust enters the thrust structure and spreads into the tank wall; the aerodynamic loads of the grid fins enter at the interstage. For a caught booster, the whole weight (about \SI{300}{t}) passes through the catch points into the tower arms; Chapter~\ref{ch:17} turned the geometry of that load path into the catch envelope.
+
+% ----------------------------------------------------------------------------
+\section{Materials: aluminium-lithium, carbon composites, stainless steel}
+\label{sec:04:materials}
+
+The main point: SpaceX has used all three main material families, and moved Starship from carbon composites to stainless steel for cost, heat tolerance and manufacturing speed.
+
+\begin{itemize}
+  \item \textbf{Aluminium-lithium alloy.} Falcon~9's tank walls and domes are made from an aluminium-lithium alloy \cite{wiki_falcon9} \tagE.
+  \item \textbf{Carbon composites.} Falcon~9's interstage is ``a carbon-fibre aluminium-core composite structure'', and its landing legs are carbon fibre with aluminium honeycomb \cite{wiki_falcon9} \tagE. Composites are very light and stiff but expensive and slow to make, and they lose strength when hot.
+  \item \textbf{Stainless steel.} In December 2018 Starship's structure was changed from carbon composites to stainless steel. The reasons given were low cost, ease of manufacture, tolerance of high temperature, and higher strength at cryogenic temperatures \cite{wiki_starship} \tagE. Later vehicles use an alloy called 30X, whose composition is not public \cite{wiki_starship} \tagE. Steel is heavier per unit volume, but it keeps its strength far hotter than aluminium, which helps for a vehicle that re-enters, and it is easy to weld.
+\end{itemize}
+
+% ----------------------------------------------------------------------------
+\section{Pressurisation, feed lines, header tanks and propellant settling}
+\label{sec:04:press}
+
+The main point: as propellant leaves a tank, gas must replace it; the gas system and its bottles are a common source of failure.
+
+\paragraph{Pressurant.} Falcon~9 uses helium stored at high pressure in \emph{composite overwrapped pressure vessels} (COPVs): a thin metal liner wrapped in carbon fibre, placed inside the propellant tanks. Two Falcon~9 failures involved this system:
+\begin{itemize}
+  \item \textbf{CRS-7 (2015).} A steel strut holding a helium bottle broke in flight; the bottle broke loose and the upper stage failed. SpaceX found that the strut, certified for \SI{10000}{lb} of force, failed at about one-fifth of that; NASA's independent review found that a cast part of industrial-grade steel had been used in a critical load path \cite{govexec2018crs7} \tagE.
+  \item \textbf{AMOS-6 (1~September 2016).} During fuelling for a pre-launch engine test, a helium COPV inside the upper stage's oxygen tank burst. The most likely cause was liquid oxygen filling a void where the vessel's liner had buckled, and ignition by breaking fibres or friction. SpaceX changed the procedure to load the helium warmer \cite{sfn2017amos6} \tagE.
+\end{itemize}
+Both are lessons about structural margins and about materials in contact with liquid oxygen.
+
+\paragraph{Feed lines and header tanks.} On Super Heavy, methane flows down past the oxygen tank to the engines through a single \emph{downcomer} pipe \cite{wiki_superheavy} \tagE. For the landing burn, the inner engines draw oxygen from a small \emph{header tank} instead of the main tank \cite{wiki_superheavy} \tagE. A header tank solves a problem of a nearly empty tank in flight: the little propellant left sloshes around and the pump inlet may suck gas. Starship's upper stage has header tanks for its landing flip and burn \cite{wiki_starship} \tagE.
+
+\paragraph{Settling.} When the engines are off, propellant floats in the tank. Before restarting, the vehicle can push it to the bottom with a small acceleration from thrusters (an \emph{ullage} or settling burn). Chapter~\ref{ch:03} described Super Heavy's thrusters, which use leftover tank gas.
+
+% ----------------------------------------------------------------------------
+\section{Stage separation, including hot staging}
+\label{sec:04:sep}
+
+The main point: stages separate either cold (engines off, then a push apart) or hot (the upper stage lights while still attached).
+
+Falcon~9 separates cold: the interstage holds separation collets and a pneumatic pusher that pushes the stages apart after the first-stage engines stop; the original 12 attachment points were reduced to 3 on Falcon~9 v1.1 (2013) \cite{wiki_falcon9} \tagE. Starship separates hot: since the second flight test (18~November 2023), the booster shuts down all but a few inner engines and stays attached until the ship lights its engines; the ship's exhaust escapes through vents in the interstage, and the booster's forward dome is shielded \cite{wiki_starship} \tagE. In general, hot staging avoids a coast in which propellant would float in the tanks and saves the time lost between stages; the price is a heat shield and vents on the booster \tagA. On Block~3 the vented interstage is integrated with the forward dome \cite{wiki_starship} \tagE.
+
+% ----------------------------------------------------------------------------
+\section{Landing hardware: legs, grid fins, catch pins}
+\label{sec:04:landing}
+
+Falcon~9 has four folding carbon-fibre and aluminium-honeycomb legs \cite{wiki_falcon9} \tagE, four grid fins (Chapter~\ref{ch:05}) and cold-gas thrusters \cite{sfn2020booster} \tagE. Super Heavy has no legs: it is caught by the tower through its catch points, which on Block~3 are combined with three grid fins (Chapter~\ref{ch:17}). Chapter~\ref{ch:17} compares the two approaches: legs make a much larger landing envelope, but cost mass on every flight.
+
+% ----------------------------------------------------------------------------
+\section{Avionics, wiring and telemetry}
+\label{sec:04:avionics}
+
+Falcon~9 is reported to use triple-redundant flight computers and inertial navigation, with each stage controlled by computers in a three-way (triad) arrangement and each Merlin engine controlled by three voting computers \cite{wiki_falcon9} \tagE. Redundancy and voting are the subject of Chapter~\ref{ch:15}. Wiring and sensors are protected from heat and vibration; on Raptor~3, plumbing and sensors were moved inside the engine structure so that no separate engine heat shield is needed (Chapter~\ref{ch:03}).
+
+% ----------------------------------------------------------------------------
+\section{How rockets are built (Context)}
+\label{sec:04:build}
+
+Falcon~9 tanks are friction-stir welded, a process that joins aluminium below its melting point, ``for its strength and reliability'' \cite{wiki_falcon9} \tagE. Starship and Super Heavy are built by stacking and welding stainless-steel rings, each \SI{1.83}{m} tall \cite{wiki_starship} \tagE. Reported stainless-steel cost is a little over 3.6 euro per kilogram \cite{wiki_starship} \tagE, far below aerospace composites. SpaceX reported investing more than \$3 billion in Starbase and Starship from July 2014 to May 2023 \cite{wiki_starship} \tagE. The design choice of steel is as much about building many vehicles quickly as about performance.
+
+% ----------------------------------------------------------------------------

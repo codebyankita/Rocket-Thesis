@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.out
+*.toc
+*.synctex.gz
+# Preview images (the PDFs are the figures used by LaTeX)
+thesis/**/figures/out/*.png
+# OS
+.DS_Store
+# compiled C++ benchmark
+cpp/bench
+# scratch
+*.tmp
+# unsent draft email, kept local only
+docs/gate1_author_email_draft.md

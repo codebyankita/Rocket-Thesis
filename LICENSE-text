@@ -1,0 +1,26 @@
+Thesis text, figures and documentation licence
+
+Copyright (c) 2026 Ankita Virani and Mohit Kapadiya
+
+The thesis "Catching a Falling Rocket" (Catching_a_Falling_Rocket.pdf, the LaTeX sources and generated PDF in
+booster-catch-gnc/thesis/, all figures, and the documents in booster-catch-gnc/docs/) is licensed under the
+Creative Commons Attribution 4.0 International licence (CC BY 4.0).
+
+You are free to share and adapt this material for any purpose, including
+commercially, provided you give appropriate credit, provide a link to the
+licence, and indicate if changes were made.
+
+Summary:   https://creativecommons.org/licenses/by/4.0/
+Legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Suggested attribution:
+  Ankita Virani and Mohit Kapadiya, "Catching a Falling Rocket" (2026), CC BY 4.0.
+
+Third-party material quoted or cited in the thesis (short quotations, data from
+cited sources) remains under its original terms. Source code is licensed
+separately under the MIT licence (see LICENSE).
+
+NOTE FOR THE AUTHORS BEFORE PUBLISHING: paste the full CC BY 4.0 legal code
+from https://creativecommons.org/licenses/by/4.0/legalcode.txt below this line
+(it could not be downloaded from the build machine), or keep this notice, which
+links to it.

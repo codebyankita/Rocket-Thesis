@@ -1,0 +1,29 @@
+% Figure 2.5: free-body diagram of a rocket in powered, atmospheric flight (planar).
+\begin{tikzpicture}[>=Stealth, font=\small]
+  \def\gam{50}   % flight-path angle (degrees), drawing only
+  \def\alp{12}   % thrust angle below velocity, drawing only
+  % Local horizontal and vertical
+  \draw[gray, dashed] (-3.2,0) -- (3.8,0) node[right] {local horizontal};
+  \draw[gray, dashed] (0,-3.0) -- (0,3.4) node[above] {local vertical};
+  % Rocket body along the thrust direction (gamma - alpha)
+  \begin{scope}[rotate=\gam-\alp]
+    \draw[thick, fill=gray!12] (-1.9,-0.28) -- (1.5,-0.28) -- (2.1,0) -- (1.5,0.28) -- (-1.9,0.28) -- cycle;
+    \fill (0.1,0) circle (0.07);
+    \draw (0.9,0) circle (0.08);
+    \draw[gray] (0.1,0) -- (-0.5,-1.0) node[below, font=\footnotesize, black] {CoM};
+    \draw[gray] (0.9,0) -- (0.3,1.1) node[above, font=\footnotesize, black] {CoP};
+  \end{scope}
+  % Velocity
+  \draw[->, very thick, blue!70!black] (0,0) -- (\gam:3.3) node[above right] {$\mathbf{v}$};
+  \draw (0:1.2) arc (0:\gam:1.2); \node at (\gam/2:1.45) {$\gamma$};
+  % Thrust (along body)
+  \draw[->, very thick, red!70!black] (0.1,0) ++(\gam-\alp:0) -- ++(\gam-\alp:2.6) node[right] {$T$};
+  \draw (\gam-\alp:2.1) arc (\gam-\alp:\gam:2.1); \node[font=\footnotesize] at (\gam-\alp/2+3:2.45) {$\alpha$};
+  % Drag (opposite velocity), Lift (perpendicular)
+  \draw[->, thick, orange!80!black] (0,0) -- (\gam+180:1.9) node[below left] {$D$};
+  \draw[->, thick, teal!70!black] (0,0) -- (\gam+90:1.4) node[above left] {$L$};
+  % Weight
+  \draw[->, thick] (0,0) -- (0,-2.4) node[below] {$mg$};
+  \node[align=left, font=\footnotesize, anchor=north west] at (2.0,-0.6)
+    {$\gamma$: flight-path angle\\$\alpha$: angle from $\mathbf{v}$ to thrust\\CoM: centre of mass\\CoP: centre of pressure};
+\end{tikzpicture}

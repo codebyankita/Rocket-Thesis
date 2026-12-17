@@ -1,0 +1,69 @@
+%% ============================================================================
+%% Chapter 20: Real-Time Implementation and Interactive Demo
+%% Label: Core. Writing phase: 2.
+%% Code: cpp/catch_core.hpp, cpp/bench.cpp, thesis/ch20/figures/make_ch20.py (\Nrt... macros, fig20_timing),
+%%       web/catch_demo.html, thesis/ch20/figures/demo_batch.py (\Nrd... macros).
+%% ============================================================================
+\input{ch20/ch20_numbers}
+\IfFileExists{ch20/ch20_demo_numbers.tex}{\input{ch20/ch20_demo_numbers}}{}
+
+\chapter{Real-Time Implementation and Interactive Demo}
+\label{ch:20}
+\chapterstatus{Core}{2}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+A guidance law that works in a slow research program is not yet flight software. On the booster it must give an answer every hundredth of a second, always on time, on a small computer, without running out of memory. This chapter rewrites the core of the simplest guidance law in C++, checks that it gives the same answers as the research code, and measures how long it takes. It compares that with the time the optimisation-based laws need to solve their problems. Finally it offers a small interactive simulator that runs in a web browser, so that anyone can fly a catch with their own wind and engine failure.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The comparison of Chapter~\ref{ch:19} is only fair if every law could, in principle, run on the vehicle. Chapter~\ref{ch:15} set the timing rules (rate-monotonic scheduling, utilisation bound); this chapter supplies the numbers that those rules need, and states plainly what was and was not measured.
+
+\paragraph{What was not done.} No embedded flight computer was available. All timings are from the two-core cloud machine used for the whole thesis, while other jobs were running on it. They show orders of magnitude, not certified worst-case times.
+
+% ----------------------------------------------------------------------------
+\section{C++ guidance core}
+\label{sec:20:cpp}
+
+The core of guidance law C (Chapter~\ref{ch:18}) has three parts that run in the fast loop: the quintic reference path (re-planned every \SI{0.5}{s} in the selected configuration), the translation tracker with its disturbance observer (Chapter~\ref{ch:16}), and the thrust allocation to the three engines (Chapter~\ref{ch:14}). These were rewritten in C++ (\texttt{cpp/catch\_core.hpp}, about 150 lines) with three rules taken from flight-software practice (Chapter~\ref{ch:15}) \tagA: fixed-size arrays only, so no memory is allocated while flying; no exceptions or recursion; and small, explicit linear solves (Gaussian elimination with pivoting) instead of a general library. The allocation uses the closed form $x = A^\top(AA^\top)^{-1}d$ for the four rows (axial force and three moments) that the Python code solves with a pseudo-inverse; the two are equal when $A$ has full row rank, which it has for three working engines \tagA.
+
+\paragraph{Check against the research code.} \NrtnCases{} random test cases (a third each for the path, the tracker and the allocation) were run through both versions. The largest relative difference was below $10^{\NrterrExp}$ \tagM, the size expected from rounding when two different linear-solve methods are used. Running the C++ program twice on the same inputs gave bit-identical output (\Nrtdeterministic) \tagM. The compiled test program is \SI{\NrtbinKB}{KB}.
+
+\section{Solver timing on the cloud machine (no embedded board was available)}
+\label{sec:20:timing}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.62\textwidth]{fig20_timing}
+  \caption{Median computation time of one \SI{100}{Hz} cycle of law C in C++ and in Python, and of one guidance solve of laws B and S (Python with the Clarabel solver), on the thesis's cloud machine \tagM. Log scale; the dashed line is the \SI{10}{ms} budget of a \SI{100}{Hz} loop.}
+  \label{fig:20:timing}
+\end{figure}
+
+One \SI{100}{Hz} cycle of law C, with a re-plan every hundredth cycle, was timed one million times in C++ and twenty thousand times in Python (\cref{fig:20:timing}) \tagM:
+\begin{itemize}
+  \item C++: median \SI{\NrtcppMed}{\micro s}, 99th percentile \SI{\NrtcppP}{\micro s}, 99.99th percentile \SI{\NrtcppPf}{\micro s}, largest \SI{\NrtcppMax}{\micro s};
+  \item Python: median \SI{\NrtpyMed}{\micro s}, 99th percentile \SI{\NrtpyP}{\micro s}, largest \SI{\NrtpyMax}{\micro s}.
+\end{itemize}
+The C++ core is about \Nrtspeedup{} times faster at the median. Even in Python, law C fits easily in a \SI{10}{ms} cycle most of the time.
+
+The optimisation-based laws are a different matter. Their guidance solve (Python, CVXPY and Clarabel, measured during the Chapter~\ref{ch:18} tuning flights and reported in Chapter~\ref{ch:15}) takes a median of \SI{\NrtsolveBMed}{ms} for law B, with a 99th percentile of \SI{\NrtsolveBP}{ms} and a worst case of \SI{\NrtsolveBWorst}{ms} over the tuning flights, against a re-plan period of \SI{\NrtperiodB}{s} \tagM. For law S the corresponding figures are \NrtsolveSMed{}, \NrtsolveSP{} and \NrtsolveSWorst{}~ms with a re-plan period of \NrtperiodS{}~s \tagM. Law B fits comfortably in its re-plan period. Law S fits at the median and the 99th percentile, but its worst solve is longer than its \NrtperiodS{}~s re-plan period, so on this machine some plans would arrive late \tagM. This matters for the comparison: the campaign simulator applies each new plan at the moment it is requested, as if solving took no time \tagA. That favours the optimisation-based laws, and S most. A flight version would keep flying the previous plan until the new one is ready, with an iteration limit (Chapter~\ref{ch:15}). Chapter~\ref{ch:19} tested this in an exploratory run: delaying each of S's plans by \SI{0.2}{s} roughly halved its advantage over C, and \SI{0.6}{s} removed it. Speed is therefore part of what makes S better. A second exploratory test (Chapter~\ref{ch:19}) found that S's in-flight re-plans take about \SI{\NqfdevSelMed}{ms} at the median on a quiet machine, less than the campaign figures above, which include each flight's first plan and a busy machine; and that cutting iterations to get faster cost catches.
+
+Two cautions apply \tagA. First, much of the solve time in Python is spent building the problem, not solving it; code-generated solvers build the problem once, ahead of flight, and avoid most of that cost \cite{mattingley2012,malyuta2021}. Second, a flight processor is typically much slower than a cloud server core. A factor of ten to a hundred slower would still leave law C far inside its budget, but would push the optimisation-based laws towards the limits of their re-plan periods. This thesis did not measure that factor.
+
+\section{Determinism, memory and worst-case execution time}
+\label{sec:20:wcet}
+
+Three properties matter for flight code \tagA.
+
+\paragraph{Determinism.} The same inputs give the same outputs, bit for bit (\cref{sec:20:cpp}). This holds for the C++ core; the Python laws B and S depend on an iterative solver whose number of iterations can change with small input changes, so their run time varies even when their answers barely do.
+
+\paragraph{Memory.} The C++ core uses fixed arrays; its memory use is known when it is compiled. The Python laws allocate memory during every solve.
+
+\paragraph{Worst-case execution time.} The largest measured C++ cycle (\SI{\NrtcppMax}{\micro s}) is thousands of times the median. This is not the algorithm: the code runs the same operations every cycle. It is the cloud operating system interrupting the program while other jobs ran. On a real-time operating system with the core reserved, measured worst cases would be close to the median; proving a bound needs static timing analysis or measurement on the target hardware \tagA. The lesson for the thesis is that a measured maximum on a shared computer says more about the computer than about the code, and that the optimisation-based laws need a fallback when a solve is late (Chapter~\ref{ch:15}).
+
+\section{Browser demo: rerun a catch with your own wind and engine failure}
+\label{sec:20:demo}
+
+The file \texttt{web/catch\_demo.html} is a self-contained web page (no installation) that flies a simplified version of the catch with law C: motion in one vertical plane, a point-mass booster with thrust that can tilt up to \ang{10}, three engines with a \SIrange{40}{100}{\percent} throttle range and lag, steady wind with gusts, a slowly drifting navigation error, and the arm-closing trigger of Chapter~\ref{ch:18} on a simplified catch box (pins \SIrange{0.2}{3}{m} above the rails, within \SI{\pm 2}{m} sideways, sideways speed under \SI{1}{m/s}, and limits from the arm closing time and shock-absorber stroke of Chapter~\ref{ch:17}). The reader can change the wind, gusts, navigation error and the time of an engine failure, fly one seed with an animation, or fly 200 seeds and see the success rate. It is published as a web page alongside the thesis.
+
+The same page, run headless over 200 seeds (\texttt{demo\_batch.py}), gives these success rates \tagM: \NrddemoCalm\,\% with no wind, gusts or navigation error; \NrddemoNominal\,\% with a \SI{6}{m/s} wind, \SI{1.5}{m/s} gusts and \SI{0.3}{m} navigation error; \NrddemoWindy\,\% in a \SI{12}{m/s} wind with stronger gusts; \NrddemoBadNav\,\% when the navigation error grows to \SI{3}{m}; \NrddemoEngTwelve\,\% when an engine fails at \SI{12}{s}; and \NrddemoEngTwentyTwo\,\% when it fails at \SI{22}{s}, close to the tower.
+
+Two lessons come out of the demo, both consistent with the full simulator \tagA. In the demo, a large navigation error (metres, as with standard GPS) matters more than wind; with RTK-level errors it does not (Chapter~\ref{ch:16}). The trigger acts on the estimate, so a booster that is well inside the box by its own estimate can be outside it in truth (Chapter~\ref{ch:18}). And an engine failure in the three-engine phase is survivable only near the end, when the booster is slow: earlier, two engines cannot brake a booster this heavy in time, whatever the guidance does. The demo leaves out attitude, roll alignment and the turning moment of a failed engine, so its numbers are \emph{not} thesis results; the results are in Chapter~\ref{ch:19}.

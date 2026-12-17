@@ -1,0 +1,20 @@
+% Figure 14.1: the cascade from guidance to actuators.
+\begin{tikzpicture}[>=Stealth, font=\small, node distance=0.6cm and 1.0cm,
+  box/.style={draw, thick, rounded corners=3pt, align=center, minimum height=1.1cm, text width=2.2cm, fill=gray!6},
+  act/.style={box, fill=blue!6}]
+  \node[box, fill=green!8] (gd) {Guidance\\(Ch.~13, 18)\\about 1\,Hz};
+  \node[box, right=of gd] (pos) {Translation loop:\\thrust-vector\\command};
+  \node[box, right=of pos] (att) {Attitude loop\\(PID),\\$\omega_n \approx 1.5$\,rad/s};
+  \node[box, right=of att] (alloc) {Allocation:\\wrench $\to$\\engines, fins};
+  \node[act, below=1.2cm of alloc] (acts) {Gimbals,\\throttles,\\grid fins, RCS};
+  \node[box, below=1.2cm of att] (veh) {Vehicle\\(Ch.~10)};
+  \node[box, below=1.2cm of pos] (nav) {Navigation\\(Ch.~11)};
+  \draw[->, thick] (gd) -- (pos);
+  \draw[->, thick] (pos) -- node[above, font=\footnotesize] {$q_{\mathrm{cmd}}$} (att);
+  \draw[->, thick] (att) -- node[above, font=\footnotesize] {$\mathbf M_{\mathrm{cmd}}$} (alloc);
+  \draw[->, thick] (alloc) -- (acts);
+  \draw[->, thick] (acts) -- (veh);
+  \draw[->, thick] (veh) -- (nav);
+  \draw[->, thick] (nav) -- node[left, font=\footnotesize] {$\hat{\mathbf x}$} (pos);
+  \draw[->, thick] (nav.north east) -- (att.south west);
+\end{tikzpicture}

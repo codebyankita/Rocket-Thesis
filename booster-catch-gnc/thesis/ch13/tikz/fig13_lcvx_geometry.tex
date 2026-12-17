@@ -1,0 +1,31 @@
+% Figure 13.1: lossless convexification in the (T, Gamma) plane.
+\begin{tikzpicture}[>=Stealth, font=\small, scale=0.95]
+  % (a) original non-convex set: |T| between rho1 and rho2
+  \begin{scope}
+    \node[font=\bfseries] at (0,3.6) {(a) Original: non-convex};
+    \draw[->] (-3,0) -- (3,0) node[right] {$T_1$};
+    \draw[->] (0,-0.2) -- (0,3.2) node[above] {};
+    \draw[line width=3pt, orange!70!black] (-2.4,0) -- (-1.0,0);
+    \draw[line width=3pt, orange!70!black] (1.0,0) -- (2.4,0);
+    \node[below, font=\footnotesize] at (1.0,-0.05) {$\rho_1$};
+    \node[below, font=\footnotesize] at (2.4,-0.05) {$\rho_2$};
+    \node[below, font=\footnotesize] at (-1.0,-0.05) {$-\rho_1$};
+    \node[below, font=\footnotesize] at (-2.4,-0.05) {$-\rho_2$};
+    \node[font=\footnotesize, align=center, fill=white] at (0,1.6) {allowed thrust:\\ $\rho_1\le\|\mathbf{T}\|\le\rho_2$\\(a ring in 3-D)};
+  \end{scope}
+  % (b) lifted convex set in (T, Gamma)
+  \begin{scope}[xshift=7.2cm]
+    \node[font=\bfseries] at (0,3.6) {(b) Relaxed: convex};
+    \fill[blue!10] (-1.0,1.0) -- (1.0,1.0) -- (2.4,2.4) -- (-2.4,2.4) -- cycle;
+    \draw[->] (-3,0) -- (3,0) node[right] {$T_1$};
+    \draw[->] (0,-0.2) -- (0,3.2) node[above] {$\Gamma$};
+    \draw[dashed, gray] (0,0) -- (2.9,2.9); \draw[dashed, gray] (0,0) -- (-2.9,2.9);
+    \draw[thick] (-2.4,2.4) -- (2.4,2.4) node[right, font=\footnotesize] {$\Gamma=\rho_2$};
+    \draw[thick] (-1.0,1.0) -- (1.0,1.0);
+    \node[left, font=\footnotesize] at (-1.1,1.0) {$\Gamma=\rho_1$};
+    \draw[line width=2.5pt, orange!70!black] (1.0,1.0) -- (2.4,2.4);
+    \draw[line width=2.5pt, orange!70!black] (-1.0,1.0) -- (-2.4,2.4);
+    \node[font=\footnotesize, align=center] at (0,1.75) {$\|\mathbf{T}\|\le\Gamma$};
+    \node[font=\footnotesize, orange!70!black, align=left, anchor=west] at (2.1,1.25) {optimum lies\\on $\|\mathbf{T}\|=\Gamma$};
+  \end{scope}
+\end{tikzpicture}

@@ -1,0 +1,90 @@
+%% ============================================================================
+%% Chapter 7: The SpaceX Fleet: An Engineering Comparison
+%% Label: Context. Writing phase: 3.
+%% Code: thesis/ch07/figures/make_ch07.py (fleet table rows, fig07_fleet, \Nk... macros).
+%% ============================================================================
+\input{ch07/ch07_numbers}
+
+\chapter{The SpaceX Fleet: An Engineering Comparison}
+\label{ch:07}
+\chapterstatus{Context}{3}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+A family of vehicles from one company shows how designs grow: each new one keeps what worked and changes what did not. This chapter describes SpaceX's rockets and capsules, Falcon~9, Falcon~Heavy, Dragon and Starship, with sourced and dated numbers, and asks one question of each: how does it come back, and what does that cost? The answer leads straight to the booster catch studied in this thesis.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The tower catch did not appear from nothing. It is the latest step in a line of recovery methods: parachutes for Dragon, legs and grid fins for Falcon~9, double landings for Falcon~Heavy, and finally a booster with no legs at all. Knowing why each step was taken explains the trade the thesis studies (Chapters~\ref{ch:17} to~\ref{ch:19}).
+
+\paragraph{About the numbers.} All vehicle data are copied from Wikipedia articles accessed on 4~November 2026 \cite{wiki_falcon9,wiki_falconheavy,wiki_dragon2,wiki_starship} \tagE. These are secondary sources that summarise company releases and press reports; where an article gives two different values, the chapter says so. The numbers change as vehicles are upgraded, so every count is given with its date.
+
+% ----------------------------------------------------------------------------
+\section{Falcon 9: two stages, nine engines, legs and grid fins}
+\label{sec:07:f9}
+
+Falcon~9 is a two-stage rocket, \SI{69.8}{m} tall and \SI{3.7}{m} wide, with a liftoff mass of \SI{549}{t} (the ``Full Thrust'' version) \cite{wiki_falcon9} \tagE. The first stage has nine Merlin~1D engines, giving \SI{7.6}{MN} at sea level in the current Block~5 version; the second stage has one Merlin vacuum engine \cite{wiki_falcon9} \tagE.
+
+A reusable first stage carries four landing legs that fold out before touchdown and four grid fins at the top for steering through the air \cite{wiki_falcon9} \tagE (grid fins: Chapter~\ref{ch:05}; engine-out and gimbal control: Chapter~\ref{ch:14}). It lands either back at the launch site or on a drone ship at sea (Chapter~\ref{ch:08}). The first landing of an orbital-class booster was in December 2015, and the first reflight in March 2017 \cite{wiki_falcon9} \tagE. By 8~August 2026 one booster had flown 36 times \cite{wiki_falcon9} \tagE.
+
+Reuse costs payload. To low Earth orbit Falcon~9 carries \SI{22.8}{t} if the booster is thrown away and \SI{17.5}{t} if it lands on a drone ship \cite{wiki_falcon9} \tagE: the propellant kept for the landing costs \NkfNineReuseLoss\,\% of the payload \tagM. SpaceX chose to pay this price because a reflown booster saves far more than the lost payload is worth \tagA. The reference model of Chapter~\ref{ch:physics} gives a much smaller penalty for a drone-ship landing, because it models only the landing burn and leaves out the entry burn, the extra mass of legs and fins, and margins; it shows the trend, not the real number.
+
+\section{Falcon Heavy: three cores, side-booster double landing, centre core}
+\label{sec:07:fh}
+
+Falcon~Heavy straps two Falcon~9-type first stages to the sides of a strengthened centre core: 27 Merlin engines and \SI{22.82}{MN} at liftoff \cite{wiki_falconheavy} \tagE. On its first flight, 6~February 2018, both side boosters landed back at Cape Canaveral at almost the same moment; the centre core lit only one of the three engines needed for its landing burn and hit the ocean at more than \SI{480}{km/h} \cite{wiki_falconheavy} \tagE. The article lists side-booster landings as 16 of 16 attempts and centre-core landings as 1 of 3; on later flights the centre core was not recovered on purpose \cite{wiki_falconheavy} \tagE.
+
+The centre core shows the cost of recovery clearly. It separates later, higher and faster than the side boosters, so it has more speed to cancel and less propellant left to cancel it \tagA. The payload numbers make the same point: \SI{63.8}{t} to low orbit with everything thrown away, \SI{57}{t} with the side boosters recovered (\NkfhReuseLoss\,\% less), and less than \SI{50}{t} with all three recovered \cite{wiki_falconheavy} \tagE.
+
+\section{Dragon: capsule, heat shield, abort system, parachutes}
+\label{sec:07:dragon}
+
+Crew Dragon is a capsule \SI{4}{m} wide that carries four people in normal flights \cite{wiki_dragon2} \tagE. Its 16 Draco thrusters, each up to \SI{400}{N}, steer it in orbit and during docking (Chapter~\ref{ch:06}); eight larger SuperDraco engines in four pairs, \SI{71}{kN} each, can pull the capsule away from a failing rocket \cite{wiki_dragon2} \tagE. This launch-escape system was tested in flight on 19~January 2020 \cite{wiki_dragon2} \tagE, and the first crewed flight, Demo-2, launched on 30~May 2020 \cite{wiki_dragon2} \tagE.
+
+Dragon comes home behind an ablative heat shield (PICA-3, according to the article \cite{wiki_dragon2}) and splashes down in the sea under two drogue and four main parachutes \cite{wiki_dragon2} \tagE. Capsules are reused: the article reports certification for five flights at first, with work under way in March 2024 towards fifteen \cite{wiki_dragon2} \tagE.
+
+\section{Starship and Super Heavy: full reuse, flaps, heat shield, booster and ship catch}
+\label{sec:07:starship}
+
+Starship is two stages, both meant to be reused: the Super Heavy booster with 33 Raptor engines, and the ship, also called Starship, with three sea-level Raptors and three vacuum Raptors \cite{wiki_starship} \tagE. Both are \SI{9}{m} wide and built from stainless steel (Chapter~\ref{ch:04}). In its Block~3 version the stack is \SI{124.4}{m} tall, with up to \SI{80.8}{MN} of booster thrust \cite{wiki_starship} \tagE. The article gives a liftoff mass of \SI{5000}{t} in its summary box and about \SI{5300}{t} in its text \cite{wiki_starship} \tagE; this chapter uses \SI{5000}{t}.
+
+The ship re-enters like a skydiver, belly first, steered by two forward and two aft flaps, and protected by a heat shield of hexagonal tiles (about \num{18000} on Block~1, according to the article) \cite{wiki_starship} \tagE. Just before reaching the ground or sea it flips upright and lands on its engines (Chapter~\ref{ch:08}).
+
+Super Heavy has no landing legs. It is caught by the arms of its launch tower, as described in Chapter~\ref{ch:17}. As of 28~September 2026 the article lists 14 Starship launches and three booster catches, on Flights 5, 7 and 8 (13~October 2024, 16~January 2025 and 6~March 2025) \cite{wiki_starship} \tagE. No ship had yet been caught; Flight~15 was planned to try \cite{wiki_starship} \tagE.
+
+Leaving out the legs saves their mass and lets the tower, built once, do the work on every flight \tagA. The cost is precision: the booster must arrive in a box a few metres wide with small speed and tilt, or the catch fails. That trade is the subject of this thesis.
+
+\section{Sourced, dated comparison table of all vehicles}
+\label{sec:07:table}
+
+\begin{table}[t]
+\centering\scriptsize
+\caption{The SpaceX launch vehicles side by side \tagE. Payload to low Earth orbit is with the stated recovery mode; ``expended'' means nothing is recovered. Data from Wikipedia, accessed 2026-11-04; Falcon~9 thrust is for Block~5, its mass for Full Thrust; Starship mass from the article's summary box, which does not separate versions.}
+\label{tab:07:fleet}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.6cm}rrrr>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{2.3cm}@{}}
+\toprule
+Vehicle & Height (m) & Width (m) & Mass (t) & Thrust (MN) & LEO payload (t) & Stage-1 engines & Recovery \\
+\midrule
+\csname @@input\endcsname ch07/ch07_fleet_rows.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig07_fleet}
+  \caption{Height, liftoff thrust and low-Earth-orbit payload with the booster recovered, from \cref{tab:07:fleet} \tagE. Starship's payload is a version-dependent estimate.}
+  \label{fig:07:fleet}
+\end{figure}
+
+\Cref{tab:07:fleet,fig:07:fleet} compare the launch vehicles. Two simple ratios follow from the table \tagM. Thrust divided by liftoff weight is \NkfNineThrustW{} for Falcon~9, \NkfhThrustW{} for Falcon~Heavy and \NkssThrustW{} for Starship; all are well above~1, as a rocket must be to leave the pad quickly and limit gravity loss (Chapter~\ref{ch:physics}). Payload divided by liftoff mass, with recovery, is \NkfNinePayFrac\,\%, \NkfhPayFrac\,\% and \NkssPayFrac\,\%. Starship's fraction is lower because both stages carry what they need to come back, and because its payload figure is an estimate for a version still being tested; its advantage is meant to come from reuse of everything, not from the fraction.
+
+\section{Design lessons: what changed from Falcon to Starship, and why}
+\label{sec:07:lessons}
+
+Reading the fleet in order of time gives a short list of lessons. Each is our reading of the published facts above \tagA.
+\begin{enumerate}
+  \item \textbf{Recover the expensive part first.} Falcon~9 recovers its first stage, which holds nine of its ten engines; the second stage is thrown away. Starship aims to recover both.
+  \item \textbf{Every recovery method costs payload.} Landing propellant, legs, fins and heat shields all weigh something (\cref{sec:07:f9,sec:07:fh}). The question is never ``is reuse free?'' but ``is it cheaper than building a new one?''
+  \item \textbf{Move mass from the vehicle to the ground.} Falcon~9 carries its legs on every flight. Super Heavy leaves them on the ground, in the tower. This is the step that makes the catch a guidance problem: the vehicle must come to the tower, accurately.
+  \item \textbf{Hover changes the game.} Falcon~9 cannot hover; Super Heavy, on three engines and nearly empty, is closer to hovering (Chapters~\ref{ch:03} and~\ref{ch:09}). That gives it time to correct errors near the end, which a catch needs.
+  \item \textbf{Test in flight, accept failures.} The first Falcon~Heavy centre core was lost (\cref{sec:07:fh}) and several Starship flights failed \cite{wiki_starship} \tagE. Each failure gave data that a ground test could not.
+\end{enumerate}

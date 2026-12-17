@@ -1,0 +1,188 @@
+{
+  "solvers": {
+    "CLARABEL": {
+      "rows": [
+        {
+          "guess": 1.0,
+          "tf": 3.390078552861367,
+          "settle_001": 5,
+          "settle_005": 5,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 2.0,
+          "tf": 3.390166752459645,
+          "settle_001": 7,
+          "settle_005": 5,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 3.0,
+          "tf": 3.390333301471548,
+          "settle_001": 5,
+          "settle_005": 3,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 4.0,
+          "tf": 3.3900744915701666,
+          "settle_001": 2,
+          "settle_005": 2,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 5.0,
+          "tf": 3.3903030155795326,
+          "settle_001": 4,
+          "settle_005": 4,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 6.0,
+          "tf": 3.3902600582215916,
+          "settle_001": 4,
+          "settle_005": 4,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 7.0,
+          "tf": 3.390138495868885,
+          "settle_001": 9,
+          "settle_005": 7,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 8.0,
+          "tf": 3.390108655021794,
+          "settle_001": 9,
+          "settle_005": 4,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 9.0,
+          "tf": 3.390270221623681,
+          "settle_001": 10,
+          "settle_005": 5,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 10.0,
+          "tf": 3.3903663790348717,
+          "settle_001": 10,
+          "settle_005": 5,
+          "formal": false,
+          "iters": 15
+        }
+      ],
+      "seconds": 128.16212152399999
+    },
+    "ECOS": {
+      "rows": [
+        {
+          "guess": 1.0,
+          "tf": 3.3900709225063155,
+          "settle_001": 5,
+          "settle_005": 5,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 2.0,
+          "tf": 3.3901672089159405,
+          "settle_001": 7,
+          "settle_005": 5,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 3.0,
+          "tf": 3.3903574016632803,
+          "settle_001": 5,
+          "settle_005": 3,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 4.0,
+          "tf": 3.390075499364044,
+          "settle_001": 2,
+          "settle_005": 2,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 5.0,
+          "tf": 3.390388786688502,
+          "settle_001": 4,
+          "settle_005": 4,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 6.0,
+          "tf": 3.39026104698115,
+          "settle_001": 5,
+          "settle_005": 4,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 7.0,
+          "error": "Solver 'ECOS' failed. Try another solver, or solve with verbose=True for more in"
+        },
+        {
+          "guess": 8.0,
+          "tf": 3.3903143814231105,
+          "settle_001": 6,
+          "settle_005": 6,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 9.0,
+          "tf": 3.390581585666586,
+          "settle_001": 8,
+          "settle_005": 6,
+          "formal": false,
+          "iters": 15
+        },
+        {
+          "guess": 10.0,
+          "tf": 3.39064425809926,
+          "settle_001": 8,
+          "settle_005": 6,
+          "formal": false,
+          "iters": 15
+        }
+      ],
+      "seconds": 82.30819782899994
+    },
+    "CVXOPT": {
+      "rows": [
+        {
+          "guess": 1.0,
+          "error": "Solver 'CVXOPT' failed. Try another solver, or solve with verbose=True for more "
+        },
+        {
+          "guess": 5.0,
+          "error": "Solver 'CVXOPT' failed. Try another solver, or solve with verbose=True for more "
+        },
+        {
+          "guess": 10.0,
+          "error": "Solver 'CVXOPT' failed. Try another solver, or solve with verbose=True for more "
+        }
+      ],
+      "seconds": 171.73010319499986
+    }
+  },
+  "sweep": []
+}

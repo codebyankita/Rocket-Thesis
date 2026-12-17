@@ -1,0 +1,192 @@
+{
+  "solvers": {},
+  "sweep": [],
+  "bestmatch": {
+    "CLARABEL": [
+      {
+        "tf": 3.0190438194254243,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 1.0,
+        "settle_001": 7,
+        "settle_005": 6
+      },
+      {
+        "tf": 3.0192138130796833,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 2.0,
+        "settle_001": 5,
+        "settle_005": 3
+      },
+      {
+        "tf": 3.0190627295018246,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 3.0,
+        "settle_001": 5,
+        "settle_005": 4
+      },
+      {
+        "tf": 3.0189822061647322,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 4.0,
+        "settle_001": 4,
+        "settle_005": 3
+      },
+      {
+        "tf": 3.0192430570833375,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 5.0,
+        "settle_001": 4,
+        "settle_005": 4
+      },
+      {
+        "tf": 3.018986452647055,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 6.0,
+        "settle_001": 5,
+        "settle_005": 4
+      },
+      {
+        "tf": 3.019452653651288,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 7.0,
+        "settle_001": 7,
+        "settle_005": 7
+      },
+      {
+        "tf": 3.0194506599430997,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 8.0,
+        "settle_001": 7,
+        "settle_005": 7
+      },
+      {
+        "tf": 3.0195312299874217,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 9.0,
+        "settle_001": 7,
+        "settle_005": 7
+      },
+      {
+        "tf": 3.0197462985152494,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 10.0,
+        "settle_001": 7,
+        "settle_005": 7
+      }
+    ],
+    "ECOS": [
+      {
+        "guess": 1.0,
+        "error": "iteration 1: user_limit"
+      },
+      {
+        "tf": 3.0191701253464696,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 2.0,
+        "settle_001": 5,
+        "settle_005": 3
+      },
+      {
+        "tf": 3.0190600637771894,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 3.0,
+        "settle_001": 5,
+        "settle_005": 4
+      },
+      {
+        "guess": 4.0,
+        "error": "iteration 1: user_limit"
+      },
+      {
+        "tf": 3.0193108805605835,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 5.0,
+        "settle_001": 4,
+        "settle_005": 4
+      },
+      {
+        "tf": 3.019038239050719,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 6.0,
+        "settle_001": 5,
+        "settle_005": 4
+      },
+      {
+        "tf": 3.0193014866604813,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 7.0,
+        "settle_001": 6,
+        "settle_005": 6
+      },
+      {
+        "tf": 3.019212408144636,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 8.0,
+        "settle_001": 7,
+        "settle_005": 6
+      },
+      {
+        "guess": 9.0,
+        "error": "Solver 'ECOS' failed. Try another solver, or solve with verbose=True for more in"
+      },
+      {
+        "tf": 3.0192517840427593,
+        "tilt_first_half": 0.6,
+        "rate_second_half": 0.56,
+        "tmin_active": true,
+        "tmax_active": true,
+        "guess": 10.0,
+        "settle_001": 6,
+        "settle_005": 5
+      }
+    ]
+  }
+}

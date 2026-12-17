@@ -1,0 +1,446 @@
+\section*{Chapter 1, Introduction}
+\addcontentsline{toc}{section}{Chapter 1, Introduction}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+One Falcon 9 booster 36 flights, 675 launches (Aug 2026) & E & Wikipedia "Falcon 9" \\
+Several launches to aggregate propellant; \textasciitilde{}1 launch/week/pad & E & Spaceflight Now 2024-11-01 \\
+Falcon 9 landing is autonomous, computed on board & E & Blackmore 2017 \\
+Tower arms catch Super Heavy by pins; catches on Flights 5, 7, 8 & E & Wikipedia Starbase, Starship; NASASpaceFlight 2024 \\
+LCvx, SCvx, terminal sets for landing under uncertainty & P & Acikmese 2007; Blackmore 2012; Szmuk 2018; Malyuta 2021; Lishkova 2024; Kamath 2025 \\
+Three 2026 open-source catch simulators with underived, disagreeing envelopes; one MPC does not model tilt/rate & P (repositories read) & docs/lit\_search\_capture\_envelope.md \\
+No peer-reviewed tower-catch guidance found (search Oct 2026) & E (search result) & docs/lit\_search\_capture\_envelope.md \\
+Reuse spreads cost and raises cadence; tower return helps turnaround & A & authors' argument \\
+Research question, H1, H2 & --- & docs/preregistration.md v1.0 \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 2 claims ledger}
+\addcontentsline{toc}{section}{Chapter 2 claims ledger}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Standard gravity g0 (exact, defined) & 9.80665 m/s$^2$ & P \\
+Earth GM & 3.986004418e14 m$^3$/s$^2$ & P \\
+Earth equatorial radius & 6,378,137 m & P \\
+Earth rotation rate & 7.292115e-5 rad/s & P \\
+Layered standard atmosphere (0 to 86 km) & US76 tables & P \\
+General thrust equation form & F = $\dot m$v\_e + (p\_e $-$ p\_a)A\_e & P \\
+Rocket equation published by Tsiolkovsky, 1903 & history & E \\
+Falcon 9 height, diameter, mass & 70 m, 3.7 m, 549,054 kg & P \\
+Payload to LEO, expendable & 22,800 kg & P \\
+First stage: nine Merlin engines & 9 & P \\
+Merlin sea-level thrust & 845 kN & P \\
+Merlin Vacuum thrust & 981 kN & P \\
+Second-stage burn time & 397 s & P \\
+Merlin 1D Isp sea level / vacuum & 282 s / 311 s & E \\
+Merlin Vacuum Isp & 348 s & E \\
+Merlin Vacuum expansion ratio & 165:1 & E \\
+Merlin chamber pressure \textasciitilde{}9.7 MPa & \textasciitilde{}10 MPa & E \\
+Merlin minimum throttle \textasciitilde{}40\% & 40\% & E \\
+Stage 1 dry / propellant mass & 22,200 / 410,900 kg & E \\
+Stage 2 dry / propellant mass & 4,000 / 107,500 kg & E \\
+Stage 1 burn time (real vehicle) & 162 s & E \\
+Starbase latitude & 25.9875$^\circ$ N & E \\
+LC-39A latitude & 28.60833$^\circ$ N & E \\
+\midrule
+\textbf{Assumption} & \textbf{Value} & \textbf{Why} \\
+Hydrogen-engine vacuum Isp for comparison & 450 s & Representative textbook value \\
+Typical lift-off T/W range & 1.2 to 1.5 & Teaching statement \\
+Drag coefficient vs Mach & 0.30 to 0.50 curve & Generic slender body \\
+Falling-booster axial Cd & 1.0 & Engines-first, generic \\
+Target orbit & 200 km circular & Common LEO reference \\
+Stage-1 steering & vertical 10 s, 5 s pitch-over, gravity turn & Simplest realistic family \\
+Stage-2 steering & linear tangent & Optimal for flat Earth, vacuum \\
+No Earth rotation, no coast, no throttling, no fairing &  & Simplicity \\
+Landing mass (W5, W6) & dry + 2 t & Illustrative \\
+Entry-burn $\Delta$v & 500 m/s & No public figure found \\
+Boostback: instant, drag-free ballistic return &  & Simplest model \\
+Landing-leg mass & 2,000 kg & Illustrative only, not published \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 3, Rocket Engines and Propulsion}
+\addcontentsline{toc}{section}{Chapter 3, Rocket Engines and Propulsion}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Thrust equation, choked mass flow, exit conditions & P & NASA Glenn, Rocket Thrust Summary (updated 2021-05-13); Sutton and Biblarz 2017 \\
+Raptor: full-flow staged combustion, two preburners (O-rich, F-rich), subcooled CH4/LOX & E & Wikipedia "SpaceX Raptor" (accessed 2026-11-04) \\
+Raptor chamber pressure 250 / 300 / 330 bar (350 in tests) & E & same \\
+Raptor 2: 230 tf SL, 258 tf vac, 1630 kg; Raptor 3: 250 tf SL (2452 kN), 275 tf vac, 1525 kg (May 2026 SpaceX update; Aug 2024 post said 280 tf) & E & same \\
+Raptor 3 Isp 350 s; expansion ratio 34.34 (SL), 80 (vac); throttle 40-100 \% & E & same \\
+Methane reasons: cleaner burning, cost, Mars Sabatier production & E & same, citing Musk 2012 and NASA 2015 \\
+Raptor 2 welds instead of flanges; Raptor 3 internal plumbing, no heat shield & E & same \\
+>50 chambers melted, >20 engines exploded in tests; >1 Raptor/day by Nov 2022 & E & same \\
+Torch igniters in preburners; no main-chamber igniter on Raptor 2 & E & same \\
+Starship Flight 1: three booster engines shut down before liftoff & E & same \\
+Merlin 1D: gas generator, fuel-rich, pintle injector, single-shaft turbopump, 9.7 MPa, 845/981 kN, Isp 282 s SL, MVac 348 s, MVac expansion 165, niobium radiatively cooled extension, throttle to \textasciitilde{}40 \%, TEA-TEB ignition, turbopump-powered hydraulic actuators & E & Wikipedia "SpaceX Merlin" (Isp flagged needs update) \\
+Falcon 9 thrust values & P & SpaceX Falcon 9 page \\
+RS-25: staged combustion, 2994 psia, 452.3 s vac, MR 6.03, expansion 69 & P & L3Harris RS-25 spec sheet (2024) \\
+Draco 400 N, MMH/NTO, 300 s, 16 on Dragon & E & Wikipedia "SpaceX Draco", citing SpaceX \\
+SuperDraco: 8 on Crew Dragon, \textasciitilde{}71 kN, 20-100 \% throttle, 6.9 MPa, printed Inconel regeneratively cooled chamber & E & Wikipedia "SuperDraco", citing SpaceX 2014 \\
+Super Heavy electric TVC removes two hydraulic power units; methane leaks caused fires on Flight 1 & E & NASASpaceFlight, Sep 2023 \\
+CRS-1 engine shutdown \textasciitilde{}1:19 into flight, Dragon reached orbit, secondary payload low orbit & E & NASASpaceFlight, Oct 2012 \\
+Falcon 9 cold-gas flip; Super Heavy thrusters on leftover tank gas & E & Spaceflight Now 2020; Wikipedia Super Heavy \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 4, Anatomy, Structures and Manufacturing}
+\addcontentsline{toc}{section}{Chapter 4, Anatomy, Structures and Manufacturing}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Super Heavy section order (engines, LOX, CH4, interstage); single methane downcomer installed in LOX tank; common dome single part, more elliptical after Flight 2; LOX header tank for inner 13 engines; four chines with batteries, spin-start COPVs, CO2 tanks, aerodynamic lift & E & Wikipedia "SpaceX Super Heavy" (accessed 2026-11-04) \\
+Starship rings 1.83 m tall, 3.97 mm wall, 9 m diameter; change to stainless Dec 2018 (cost, manufacture, heat, cryogenic strength); 30X alloy, a little over 3.6 EUR/kg; header tanks; hot staging from Flight 2 (18 Nov 2023); vented interstage integrated with forward dome on Block 3; >\$3 billion invested Jul 2014-May 2023 & E & Wikipedia "SpaceX Starship" \\
+Falcon 9: Al-Li tank walls and domes; all friction-stir welded tank; interstage carbon fibre aluminium-core with collets and pneumatic pusher; legs carbon fibre/aluminium honeycomb; nitrogen cold-gas thrusters; 12 separation attachment points reduced to 3 on v1.1 (2013); triple-redundant flight computers, triad stage computers, three voting computers per engine & E & Wikipedia "Falcon 9" \\
+CRS-7: strut certified for 10,000 lb failed at about one-fifth; NASA review: industrial-grade cast part in critical load path & E & GovExec/Nextgov March 2018 \\
+AMOS-6 (1 Sep 2016): COPV inside second-stage LOX tank burst; liner buckle, LOX in void, ignition by fibre breakage or friction; helium loaded warmer & E & Spaceflight Now 2017-01-06 \\
+Thin-cylinder membrane stresses & P & standard result (Sutton and Biblarz 2017 for tank context) \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 5, Atmosphere, Aerodynamics and Heating}
+\addcontentsline{toc}{section}{Chapter 5, Atmosphere, Aerodynamics and Heating}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+US76 layer structure, base pressures 22632.06 / 5474.889 / 868.0187 / 110.9063 Pa at 11/20/32/47 km geopotential & P & US Standard Atmosphere 1976 \\
+Falcon 9 max-Q at T+1:13, "a few seconds after passing the speed of sound"; "entry burn to slow down for landing" & E & Spaceflight Now Starlink timeline, 2020-01-06 \\
+Slender-body + crossflow normal force & P/E & Jorgensen 1977 (Chapter 16 ledger) \\
+Grid fins: Soviet 1950s (Belotserkovskiy), Soyuz LES, short chord/low hinge moment, poor transonic, Falcon 9 2014 tests and Dec 2015 landing & E & Wikipedia "Grid fin" (many statements uncited) \\
+Titanium grid fins June 2017: aluminium replaced each flight, caught fire; cast single piece; heavier; more control authority; reusable indefinitely & E & Spaceflight Now 2017-06-25 quoting Musk \\
+Super Heavy Block 3: three grid fins, 1.5x larger & E & Wikipedia Super Heavy citing SpaceX (Chapter 17 ledger) \\
+Stagnation heating proportional to sqrt(rho/rn) v\textasciicircum{}3 & P & Sutton and Graves 1971, NASA TR R-376 \\
+k = 1.7415e-4 SI for air & E & commonly quoted value; not checked in the report itself \\
+Dryden/von Karman turbulence in MIL-F-8785C & E & cited by name only \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 6, Flight in Space}
+\addcontentsline{toc}{section}{Chapter 6, Flight in Space}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+GM of Earth, Moon, Mars, Sun; AU & P & JPL SSD Astrodynamic Parameters (DE440) \\
+Kepler's laws, vis-viva, orbital elements, Hohmann (better than bi-elliptic below radius ratio \textasciitilde{}12), plane change 2v sin(i/2), Clohessy-Wiltshire, patched conics, entry corridor concept & P (textbook) & Curtis 2020 \\
+LEO 400 km: 7.67 km/s, 92.6 min; LEO-GEO 2.40+1.46 = 3.85 km/s; with 28.5 deg combined 4.22 km/s; pure LEO plane change 3.78 km/s & M & make\_ch06.py \\
+TLI 3.08 km/s, 4.98 days; LOI 0.82 km/s (100 km); ideal landing 1.63 km/s; TMI 3.57 km/s, v\_inf 2.94 km/s, C3 8.67; 259 days; Mars entry 5.60 km/s at 125 km; synodic period 26 months & M & make\_ch06.py (ideal coplanar circular orbits) \\
+Deorbit from 400 km to 50 km perigee: 102 m/s; speed at 120 km 7.89 km/s & M & make\_ch06.py \\
+Refill example: ship 120 t dry, 100 t payload, Isp 380 s, 1500 t prop, 50 t left, 100 t per tanker -> 0.76 km/s left, 7.66 km/s full, 353 t for TMI, 4 tankers; 15 for a full refill & A (inputs) / M & authors' round numbers, not SpaceX data \\
+ISS altitude about 400 km; GEO radius 42164 km; Cape Canaveral latitude 28.5 deg; Moon distance 384400 km; Mars a = 1.5237 AU; mean radii & E & standard values \\
+Crew Dragon first American spacecraft to dock autonomously with ISS, 3 Mar 2019; crew can take manual control & E & Military \& Aerospace Electronics 2019-03-05 \\
+HLS plan: tanker aggregation in LEO, ship-to-ship hoped first half 2025, \textasciitilde{}1 launch/week/pad "great", Flight 3 internal transfer \textasciitilde{}5 \%, boil-off unknown, ship-to-ship needs docking and fluid coupling & E (reported, dated Nov 2024) & Spaceflight Now 2024-11-01 (K. Chojnacki, NASA) \\
+Settling thrust, boil-off, gauging difficulty; thermal attitude & A & general explanation, unsourced detail avoided \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 7, The SpaceX Fleet}
+\addcontentsline{toc}{section}{Chapter 7, The SpaceX Fleet}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Falcon 9: 69.8 m, 3.7 m, 549 t (FT), 9 Merlin 1D, 7.6 MN (Block 5), MVac; 4 legs + grid fins; first landing Dec 2015, first reflight Mar 2017; 36 flights by one booster (8 Aug 2026); LEO 22.8 t expended / 17.5 t drone ship & E & Wikipedia "Falcon 9", accessed 2026-11-04 \\
+Falcon Heavy: 70 m, 12.2 m, 1420 t, 27 Merlin, 22.82 MN; first flight 6 Feb 2018, side boosters landed, centre core lit 1 of 3 engines, hit ocean > 480 km/h; side 16/16, core 1/3; LEO 63.8 / 57 / < 50 t & E & Wikipedia "Falcon Heavy" (launch count in that article is inconsistent, so not used) \\
+Dragon 2: 4 m, crew 4, 16 Draco (400 N), 8 SuperDraco (71 kN), PICA-3, 2 drogue + 4 main chutes, IFA 19 Jan 2020, Demo-2 30 May 2020, reuse 5 flights then towards 15 (Mar 2024) & E & Wikipedia "SpaceX Dragon 2" \\
+Starship: 33 Raptor booster, ship 3 SL + 3 RVac, 9 m, Block 3 124.4 m, 80.8 MN, liftoff mass 5000 t (box) vs \textasciitilde{}5300 t (text), 4 flaps, \textasciitilde{}18,000 tiles (Block 1), 14 launches and 3 booster catches (Flights 5, 7, 8) as of 28 Sep 2026; no ship catch, Flight 15 planned to try; LEO payload 100 t (Block 3, estimate) & E & Wikipedia "SpaceX Starship" \\
+Reuse payload loss F9 23 \%, FH 10.7 \%; T/W 1.41 / 1.64 / 1.65; payload fraction 3.2 / 4.0 / 2.0 \% & M & make\_ch07.py from the values above \\
+Centre core harder to recover (later, faster separation); reflown booster saves more than lost payload; legs-to-tower mass trade; design lessons list & A & authors' reading \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 8, A Complete Mission, Launch to Catch}
+\addcontentsline{toc}{section}{Chapter 8, A Complete Mission, Launch to Catch}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Flight 5: 13 Oct 2024 12:25 UTC, Booster 12, Ship 30; full timeline (max-Q throttle T+1:02, MECO 2:35, hot staging 2:40, boostback 2:45-3:41, ring jettison 3:43, supersonic 6:08, landing burn 6:30, catch 6:54, SECO 8:27, re-entry 48:03, transonic 1:02:34, subsonic 1:03:43, flip 1:05:15, burn 1:05:20, splashdown 1:05:40 near a buoy, Indian Ocean; propellant loading and engine chill steps) & E & Wikipedia "Starship flight test 5" \\
+Falcon 9 Starlink 2020 timeline: max-Q 1:13, MECO 2:33, separation 2:36, S2 ignition 2:43, entry burn complete 6:41 "to slow down for landing", landing 8:24, \textasciitilde{}620 km downrange & E & Spaceflight Now 2020-01-06 \\
+Landing burn: 13 inner engines at \textasciitilde{}1 km, then 3; catch sequence (arms close, bumpers, rails, jackscrews, stabilizer pins); flight-director command before boostback end; software auto-abort & E & NASASpaceFlight 2024-10-12; Wikipedia Super Heavy \\
+Engine chill keeps propellant from boiling in warm pumps & A & our explanation \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 9, Systems and Control Basics}
+\addcontentsline{toc}{section}{Chapter 9, Systems and Control Basics}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+State-space form, eigenvalue stability, gain/phase margin & P & Astrom and Murray, Feedback Systems, 2nd ed. 2021 \\
+Launch-vehicle margin practice 6 dB / 30 deg & P & NESC Technical Bulletin 22-05 (2022) \\
+LQR gain K = R\textasciicircum{}-1 B\textasciicircum{}T P, algebraic Riccati equation & P & Anderson and Moore, Optimal Control: Linear Quadratic Methods \\
+MPC formulation & P & Rawlings, Mayne, Diehl 2017 \\
+Raptor 3 thrust 2452 kN, throttle 40-100 \% & E & Wikipedia "SpaceX Raptor" (Chapter 3 ledger) \\
+\bottomrule
+\end{longtable}}
+\section*{Chapters 10, 12 and 13}
+\addcontentsline{toc}{section}{Chapters 10, 12 and 13}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+\midrule
+\textbf{What we take from it} & \textbf{Label} & \textbf{Source} \\
+6-DoF model, constraints, SCvx algorithm, Tables 1 and 2, 2-D example description, figure contents & P & Szmuk and A\c{c}{\i}kme\c{s}e 2018, AIAA SciTech, DOI 10.2514/6.2018-0617 \\
+LCvx slack, change of variables, Taylor bounds & P & A\c{c}{\i}kme\c{s}e and Ploen 2007, JGCD 30(5):1353-1366 \\
+Generalisation of lossless convexification & P & Blackmore, A\c{c}{\i}kme\c{s}e, Carson 2012, ACC \\
+SCvx convergence analysis; virtual control and trust region & P & Mao, Szmuk, A\c{c}{\i}kme\c{s}e 2016, CDC, pp. 3636-3641 \\
+Gate 1b: Problems 34-35, Figure 10 data (g, s, t\_f = 10, N = 50, FOH); optimal t\_f about 13.8 (a) and 13.3 (b); LCvx fails just past it; single violating node reported at t = 0 & P & Malyuta et al. 2021, "Convex Optimization for Trajectory Generation", arXiv:2106.09125 (tutorial) \\
+Quote: "SpaceX uses CVXGEN to generate customized flight code, which enables very high-speed onboard convex optimization"; "in a fraction of a second" & P & Blackmore 2017, NAE Frontiers of Engineering, pp. 33-42 \\
+Secondary report of the same (dated 2017-02-21) & E & Fernholz 2017, Nextgov \\
+Code generation & P & Mattingley and Boyd 2012, CVXGEN, Optim. Eng. 13(1):1-27 \\
+Definitions, local = global, barrier method & P & Boyd and Vandenberghe 2004, Convex Optimization \\
+Modelling tool, DCP & P & Diamond and Boyd 2016, CVXPY, JMLR 17(83) \\
+Solver & P & Goulart and Chen 2024, Clarabel \\
+Quaternion conventions & P & Sol\`a 2017, quaternion kinematics \\
+Apollo polynomial guidance (history only) & P & Klumpp 1974, Apollo lunar descent guidance, Automatica 10 \\
+\midrule
+\textbf{Chapter} & \textbf{Assumption} & \textbf{Value} \\
+10 & Flat, non-rotating landing frame &  \\
+10 & Constant inertia and CoM, no jet damping &  \\
+10 & Booster length, lever arm & 40 m, 20 m \\
+10 & Three engines in a row, 1.2 m spacing &  \\
+12 & Landing example initial state, 2 g limit & 500 m, 200 m, -50, -10 m/s \\
+13 & Mars-lander-scale LCvx data & m = 1905 kg, Isp = 225 s, 6 $\times$ 3100 N at 27$^\circ$, 30-80\% throttle \\
+13 & Gate 1: initial vertical velocity & 0 \\
+13 & Gate 1: alpha\_mdot & 0.01 \\
+13 & Gate 1 best match (exploratory) & v\_up0 = -0.25, alpha\_mdot = 0.05 \\
+13 & Gate 1b free-t\_f sweep & 10 to 16 s, step 0.05 \\
+13 & Gate 1b "lossless failure" metric & more than 2 nodes with sigma - abs(u) > 1e-4 \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 11, Navigation and State Estimation}
+\addcontentsline{toc}{section}{Chapter 11, Navigation and State Estimation}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+GPS SPS accuracy $\le$ 8 m horizontal, $\le$ 13 m vertical (95\%, global average) & P & gps.gov, 2020 SPS Performance Standard: https://gps.gov/systems/gps/performance \\
+HG1700-AG58: gyro bias drift 1.0 $^\circ$/h, ARW 0.125 $^\circ$/$\surd$h, accel bias 1.0 mg, VRW 0.02 m/s/$\surd$h, 100 Hz & P & NovAtel OEM7 docs: https://docs.novatel.com/OEM7/Content/Technical\_Specs\_IMU/HG1700\_IMU\_Performance.htm \\
+GNSS receiver: 1.2 m single point L1/L2, RTK 1 cm + 1 ppm (RMS), velocity < 0.03 m/s, up to 100 Hz & P & NovAtel OEM7720 product sheet: https://www.gnss.ca/brochures/oem7720-product-sheet.html \\
+Radar altimeter: $\pm$1.5 to 3 ft below 100 ft; $\pm$2 to 3\% from 100 to 500 ft; 10 to 60 Hz & P & Frick (Honeywell), AVSI 2021 \\
+IMU grade ranges; consumer gyro bias 0.1 $^\circ$/s & E & El-Sheimy and Youssef 2020, Satellite Navigation 1:2 (table read through the journal site; values partly garbled there) \\
+Falcon 9 landing dispersions: "10 meters or better" (drone ship), "30 meters or better" (Cape) & P & Blackmore 2017, NAE Frontiers of Engineering, pp. 33-42 \\
+GPS "a great asset for Earth landing"; terrain-relative navigation for Mars landings & P & Blackmore 2017 \\
+Kalman 1960, J. Basic Eng. 82:35-45 & P & first page checked \\
+NASA Ames turned the Kalman filter into a practical tool, including the EKF and square-root forms & P & McGee and Schmidt 1985, NASA TM-86847 (abstract) \\
+Multiplicative EKF: quaternion nominal estimate plus three-component error & P & Markley and Bauer 2002, NTRS 20020060647 (abstract) \\
+Error-state equations & P & Sol\`a 2017, arXiv:1711.02508 \\
+Allan variance for IMU errors & E & Hou 2004, MSc thesis, University of Calgary (abstract) \\
+Catch tolerances of 1 m and 10 m used by public simulators & P & GitHub READMEs (Aidenn8, Hypnotic008, DionisMuzenitov), read 2026-10-27 \\
+\midrule
+\textbf{Assumption} & \textbf{Value} & \textbf{Why / effect} \\
+Sensor suite & tactical IMU, RTK with base at the tower, radar altimeter & Plausible and documented; not confirmed for Super Heavy \\
+Bias instability & Gauss-Markov, $\tau$ = 300 s; $\sigma$ = half the datasheet bias drift & Datasheet gives one "bias drift" number \\
+Navigation-grade and consumer values & Table 11.1 & Inside or near published ranges \\
+Altimeter $\pm$ figures read as 2$\sigma$ & $\sigma$ = max(0.23 m, 1\% of height) & Datasheets do not state the confidence level \\
+SPS per-axis 1$\sigma$ & 8/2.45 m horizontal, 13/1.96 m vertical & Conversion assumes Gaussian errors \\
+GNSS rates & 10 Hz GNSS, 20 Hz altimeter & Inside the published ranges \\
+GNSS errors & white in the main cases; one case with $\tau$ = 300 s correlation & Real errors are correlated; this case shows the effect \\
+Trajectory & last 25 s, from 1200 m up and 300 m to the side, quintic path, tilt $\le$ 7.8$^\circ$ & Teaching case, not a Super Heavy trajectory \\
+Initial errors & 2 m, 0.2 m/s, 0.5$^\circ$ (1$\sigma$) & Typical after a GNSS-aided coast \\
+GNSS outage & last 10 s & Stress test; no data on real outages \\
+Model simplifications & flat non-rotating Earth; no lever arm, scale factor, misalignment or vibration; IMU at the CoM & See the limitation note \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 14, Control and Actuation}
+\addcontentsline{toc}{section}{Chapter 14, Control and Actuation}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Super Heavy: 33 Raptors; inner 13 gimbal; landing on the inner 3 & E & Wikipedia "SpaceX Super Heavy" (cites NASASpaceflight 2024, SpaceX 2024) \\
+Block 1/2 empty mass 275 t; height 71 m; diameter 9 m & E & Wikipedia "SpaceX Super Heavy" (infobox) \\
+Gimbal actuation moved from hydraulic to electric & E & Wikipedia, citing SpaceX (Feb 2025); timing ambiguous on the page \\
+Block 3: three larger grid fins, electrically actuated, integrated with catch points & E & Wikipedia, citing SpaceX (Aug 2025) \\
+Cold-gas thrusters fed with residual ullage gas & E & Wikipedia, citing NASASpaceflight \\
+Raptor 3 nominal sea-level thrust 250 tf (2.45 MN) & E & Wikipedia "SpaceX Raptor", citing SpaceX (May 2026) \\
+Raptor throttle 40 to 100 \% & E & Wikipedia "SpaceX Raptor" infobox (family, not version-specific) \\
+Falcon 9: four titanium grid fins since 2017, closed-loop hydraulics, replaced shielded aluminium & P & Spaceflight Now, 25 June 2017 (Musk quotes) \\
+Falcon 9 flips with "pulses from cold gas thrusters"; final burn on the centre engine & P & Spaceflight Now, 16 Sep 2020 \\
+Grid-fin normal force drops in transonic flow because cells choke & E & Hiroshima and Tatsumi, ICAS 2004 \\
+SLS autopilot: PID with quaternion and rate commands, bending filters, scheduled gains, weighted least-squares allocator & P & Wall, Orr, VanZwieten, AAS GNC 2014 (slides, NTRS 20140008748) \\
+Launch-vehicle margin best practice: 6 dB / 30$^\circ$ rigid body undispersed; 3 dB / 20$^\circ$ dispersed; 12 dB gain-stabilised flex & P & NESC Technical Bulletin 22-05 (2022) \\
+Control allocation survey & P (title, pages) & Johansen and Fossen, Automatica 2013, pp. 1087-1103 \\
+Inner/outer loop separation, margins, anti-windup & E & \AA{}str\"om and Murray, Feedback Systems, 2nd ed. \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 15, Flight Software Architecture and Engineering}
+\addcontentsline{toc}{section}{Chapter 15, Flight Software Architecture and Engineering}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Rate-monotonic utilisation bound n(2\textasciicircum{}(1/n)-1) & P & Liu and Layland 1973, JACM 20(1) \\
+Power of Ten rules & P & Holzmann 2006, IEEE Computer 39(6):95-99 (rule list read via SciTools copy) \\
+NPR 7150.2 classes A-F, quoted definitions; safety-critical at least Class D & P & NASA SWEHB, SWE-020 page \\
+NASA-STD-8739.8 software assurance/safety & E & cited by name only \\
+cFS: generic framework, cFE+OSAL+PSP+apps, Apache 2.0, Linux/RTEMS/VxWorks builds & P & github.com/nasa/cFS \\
+F Prime: multi-mission framework, open source 2017, Ingenuity, CubeSats & P & JPL news 2021-07-08 \\
+SpaceX: C++ for vehicle control, Python tools, JS/HTML/CSS displays; own Linux kernel copy "mostly unmodified" (June 2020 AMA) & E & The New Stack 2020-10-11 \\
+Falcon 9 three dual-core x86 processors, disagreements discarded & E & same article, unattributed \\
+Falcon 9 triple-redundant computers & E & Wikipedia Falcon 9 \\
+2017 convex-optimisation landing guidance & E & Nextgov 2017 \\
+Flight 5 misconfigured abort & E & Space.com 2024 \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 16, Simulator Design and Validation}
+\addcontentsline{toc}{section}{Chapter 16, Simulator Design and Validation}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+NASA 6-DoF check-cases: atmospheric and orbital cases, seven simulation tools, compared by over-plotting; data at NESC Academy & P & Murri, Jackson, Shelton 2015, NASA/TM-2015-218675 (NTRS 20150001263) \\
+Check-case brick: 8 $\times$ 4 $\times$ 2.25 in, mass 0.155404754 slug, Ixx 0.001894220, Iyy 0.006211019, Izz 0.007194665 slug ft$^2$ & P & same, Vol. II, Tables 4 and 5 \\
+Basilisk: modular astrodynamics framework; JAIS 17(9):496-507, 2020 & P & Kenneally, Piggott, Schaub 2020, DOI 10.2514/1.I010762 \\
+Basilisk version used & M & pip package bsk 2.12.1 \\
+Slender-body normal force = potential-theory crossflow + semi-empirical viscous-separation crossflow & P & Jorgensen 1977, NASA TR R-474 (abstract) \\
+A loop cannot be much faster than about half of a right-half-plane zero & E & \AA{}str\"om and Murray, Feedback Systems \\
+Vehicle numbers & E & see Chapter 14 ledger \\
+Atmospheric case 2 data: five tools (sim 01, 02, 04, 05, 06), initial body rates 10/20/30 deg/s, 30 s; body rates from Atmos\_02\_TumblingBrickNoDamping.zip & P & NESC Academy case page acc02; copied at 1 s spacing to data/nasa\_checkcases/atmos02\_body\_rates\_1s.txt, checksum matched \\
+V6 result: ours vs tools 01/04 \textasciitilde{}1e-12 rad/s; vs 05 8.7e-7; vs 02 2.16e-5; vs 06 8.28e-5 (tolerance 1e-4); NASA inter-tool spread 8.28e-5 & M & thesis/ch16/figures/v6\_nasa.py, out/gate2\_v6.json \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 17, The Capture Envelope}
+\addcontentsline{toc}{section}{Chapter 17, The Capture Envelope}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Super Heavy diameter 9 m & E & Wikipedia "SpaceX Super Heavy", citing Ars Technica (Berger, 2024-04-08) \\
+Booster caught by the tower on flights 5 (2024-10-13), 7 (2025-01-16), 8 (2025-03-06); flight 6 catch aborted; later flights to 2026-09 not caught & E & Wikipedia "List of Super Heavy boosters" (accessed 2026-10-28) \\
+Flight 5: near hover, sideways slide to line up with the arms, arms closed before engine shutdown & E & Wikipedia "Starship flight test 5", citing NSF video and McDowell \\
+Booster slides down bumpers until catch pins rest on landing rails; rails compress; jackscrews line it up with stabilizer pins; software auto-abort & E & Weber, NASASpaceFlight, 2024-10-12 \\
+Block 3: catch point added and moved lower "to align with the tower catch arms", combined with grid fins & E & SpaceX post on X, 2025-08-13, read as quoted by TeslaNorth 2025-08-14 (X not reachable from our tools) \\
+Flight 5 misconfigured abort "one second away" & E & Space.com, quoting SpaceX engineers in a Musk post \\
+Catch saves mass and cost of legs (Musk, 2021) & E & Universe Today, 2021-01-11 \\
+Prior open-source envelopes (Table 17.1) & P & READMEs/design notes of Aidenn8, Muzenitov, Hypnotic008 repos (see lit search, 2026-10-27) \\
+Terminal-set and soft-capture convex methods & P/E & Eren 2015 (E), Lishkova 2024, Kamath 2025, Sow 2024 (P, read 2026-10-27) \\
+Blue Origin capture window 100 x 60 ft & P & US 12,515,823 B2 \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 18, Guidance for the Catch}
+\addcontentsline{toc}{section}{Chapter 18, Guidance for the Catch}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Lossless convexification of the minimum-thrust bound & P & Acikmese and Ploen 2007; Malyuta et al. 2021 (Chapter 13) \\
+6-DoF SCvx model, virtual control, trust region, exact ZOH discretisation & P & Szmuk and Acikmese 2018 (Chapter 13) \\
+Flight 5: near hover, sideways slide; booster would divert to a sea splashdown if the catch was aborted early & E & Wikipedia "Starship flight test 5"; Weber, NASASpaceFlight 2024-10-12 (Chapter 17 ledger) \\
+Prior open-source catch work uses 3-DoF convex MPC with a position/velocity box & P & DionisMuzenitov starship-catch-sim ADR-007; Aidenn8 booster-catch-guidance (lit search 2026-10-27) \\
+Selected configs: C \#9, B \#4, S \#25 of 30 each & M & thesis/ch18/tuning/*\_selected.json \\
+Tuning-set catch: C 45.5 \%, B 36.0 \%, S 61.5 \%; aborts 52 / 64 / 38.5 \%; propellant 38.3 / 38.4 / 35.5 t & M & make\_ch18.py \\
+Most misses: trigger never fires; the along-arm pin position limit (pins on rails, x) is closest (C 91 \%, B 94 \%, S 52 \% of misses) & M & make\_ch18.py \\
+S selected config is an outlier (second best < half) & M & fig18\_tuning \\
+Solve times: B median 6.6 ms / max p99 202 ms; S 213 ms / 4475 ms; S solver failures 34 & M & tuning logs \\
+Lessons on 12 dev seeds: findings 1, 2, 4 reproduce; finding 3 (planning gimbal) does not & M & lessons.py \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 19, Evaluation under Uncertainty}
+\addcontentsline{toc}{section}{Chapter 19, Evaluation under Uncertainty}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Pre-registration v1.0 frozen 2026-10-28 (SHA eeaf80bd...), amendments A1-A7, none after a test flight & M (record) & docs/preregistration.md; progress log \\
+Dispersion model, trigger, catch definition, seeds, CRN, bootstrap settings, decision rules & A (design) & docs/preregistration.md Sections 2-6 \\
+Main result, 1000 paired seeds: C 47.5 \% (44.4-50.6), B 33.7 \% (30.8-36.7), S 63.4 \% (60.4-66.3) & M & thesis/ch19/runs/main.jsonl; make\_ch19.py \\
+d(S,C) = 15.9 pp (97.5 \% CI 11.9-20.0); propellant ratio 0.937 (0.922-0.962): H1 supported & M & make\_ch19.py \\
+d(S,B) = 29.7 pp (25.9-33.5): H2 supported & M & make\_ch19.py \\
+Discordant pairs S/C 252 vs 93; S/B 343 vs 46; C/B 198 vs 60 & M & make\_ch19.py \\
+Aborts 518 / 662 / 361; arms closed on bad true state 7 / 1 / 5 & M & make\_ch19.py \\
+Binding limit in misses: along-arm pin position (C 478, B 607, S 180); S also vertical "pins above rail while closing" & M & make\_ch19.py \\
+Solve times B 5/168 ms, S 186/577 ms (median/p99); S solver failures 185/19000 & M & campaign logs (cloud machine, 2 cores) \\
+Tuning-set rates predicted test rates (45.5/36.0/61.5 vs 47.5/33.7/63.4) & M & Ch18 and Ch19 outputs \\
+Simulator applies plans without computation delay; favours S & A (stated limitation) & simulator/campaign.py \\
+Exploratory (not pre-registered, A8): seeds 0-199, plans delayed. B 0.17 s: 33.0 vs 32.0 \%. S 0.6 s: 44.5 vs 61.0 \%; S-C = -5.0 pp (97.5 \% CI -13.5 to 3.5). S 0.2 s: 55.0 vs 61.0 \%; S-C = 5.5 pp (-3.5 to 14.0) & M & thesis/ch19/explore\_delay.py; figures/explore\_summary.py \\
+Secondary (seeds 0-199): wind 0/5/10/15 m/s C 54.0/53.0/39.5/17.0, B 32.5/38.0/33.5/14.5, S 73.0/75.5/37.0/4.0; S solver failures 11/22/95/266 (nominal 25) & M & make\_ch19.py \\
+Arm closing 1.5 s: C 50.0, B 33.0, S 70.5; 5 s: C 45.5, B 26.0, S 29.5 & M & make\_ch19.py \\
+SPS: C 13.5, B 8.5, S 25.0; stroke and stabilizer-pin range: small effects & M & make\_ch19.py \\
+Stale plans after solver failures explain S's strong-wind collapse & A, then rejected & tested in A10: soft limits removed most failures but not the weakness \\
+Exploratory A9, dev seeds 300000-300049: in-flight re-plan time med/p99 105/140 ms (4 iters), 53/83 (2), 26/42 (1); all 58 \% caught & M & thesis/ch19/explore\_fast.py; figures/explore\_fast\_summary.py \\
+A9, test seeds 0-199 (C 49.5 \%, S 61.0 \%): S 0.15 s late 58.0 \%, S-C 8.5 pp (-1.0 to 17.5); 1-iter S no delay 55.0 \%, 5.5 pp (-3.5 to 14.5); 1-iter 0.05 s late 52.0 \%, 2.5 pp (-6.0 to 11.0) & M & same \\
+Campaign solve times higher than A9 times because they include each flight's first plan and a busier machine & M / A & comparison of logs; machine load not measured \\
+A10 diagnosis (dev 300000-300029, 15 m/s): 33 of 570 re-plans failed; 21 infeasible, all with the start state beyond a hard planner limit (20 tilt); no successful re-plan started beyond a limit & M & thesis/ch19/diag\_wind.py \\
+A10 fix (soft tilt/rate limits): dev 15 m/s fails 47 -> 15, caught 7.5 -> 5.0 \%; nominal 55.0 -> 52.5 \% & M & thesis/ch19/explore\_wind.py \\
+A10 test seeds 0-199: 15 m/s soft S 5.0 \% vs S 4.0 \% vs C 17.0 \%, fails 266 -> 84; nominal 62.0 vs 61.0 \% & M & figures/explore\_wind\_summary.py \\
+A10 dev-only check at 15 m/s: freeze 2 s 17.5 \%, fb\_scale 1 7.5 \% (vs 7.5 \%) & M & thesis/ch19/diag\_wind\_fb.py \\
+"Frozen final plan" explanation of the strong-wind weakness & A & inference from dev seeds only \\
+Final review: on the 382 flights both S and C caught, S/C propellant median ratio 1.061 (0.989-1.066); the pre-registered 0.937 reflects C's extra aborts & M & thesis/ch19/figures/review\_extra.py \\
+Roll margin rarely binds in flight (median margin about 96 \%); the Ch17 ranking used an illustrative error budget & M / A & review\_extra.py; Chapter 17 \\
+Observed disagreement S/C 34.5 \%, S/B 38.9 \%; d(S,C) interval half-width about 4 pp (planned 3) & M & review\_extra.py \\
+Final review (exploratory): selected S with plans 0.15 s late on all 1000 test seeds: 56.3 \% vs C 47.5 \%; S-C = 8.8 pp (97.5 \% CI 4.9-12.8); delay costs S 7.1 pp (4.8-9.5) & M & thesis/ch19/explore\_fast.py; figures/explore\_fast\_summary.py \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 20, Real-Time Implementation and Interactive Demo}
+\addcontentsline{toc}{section}{Chapter 20, Real-Time Implementation and Interactive Demo}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+C++ core (quintic, tracker + DOB, 3-engine pinv allocation) matches Python to < 1e-12 relative over 900 cases; bit-identical repeat runs; 26 KB binary & M & cpp/, make\_ch20.py \\
+100 Hz law-C cycle: C++ median well under 1 us, p99 about 1 us, max up to milliseconds (OS jitter); Python median on the order of 100-200 us (exact values: thesis/ch20/ch20\_numbers.tex, last run) & M & make\_ch20.py on the shared 2-core cloud machine (values vary run to run) \\
+B and S solve times from the Chapter 18 tuning logs (S: median about 0.2 s, worst several seconds against a 1 s re-plan) & M & Chapter 18 tuning logs via Chapter 15 \\
+pinv = A\textasciicircum{}T (A A\textasciicircum{}T)\textasciicircum{}-1 for full row rank & P (linear algebra) & standard \\
+Code-generated solvers avoid problem-building cost & P & Mattingley \& Boyd 2012; Malyuta et al. 2021 \\
+Flight processors slower than server cores; RTOS reduces jitter; WCET needs static analysis or target measurement & A & general engineering knowledge, not measured \\
+Demo success rates (200 seeds): calm 100, nominal 81, windy 77.5, 3 m nav 10, engine out 12 s 0, 22 s 81 \% & M & demo\_batch.py running web/catch\_demo.html; simplified model, not thesis results \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 21, Ground Systems and Operations}
+\addcontentsline{toc}{section}{Chapter 21, Ground Systems and Operations}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Tower \textasciitilde{}146 m (FAA no-hazard determination 2021), "Mechazilla", chopsticks stack and catch, ship quick-disconnect arm, shorter arms on Tower 2 Jan 2025 & E & Wikipedia "SpaceX Starbase" \\
+OLM 20 clamps, quick disconnect; deluge built July 2023, full-pressure test 28 Jul 2023; pad 2 water-cooled plate + diverter; tank farm stores CH4, LOX, water, N2, He, hydraulic fluid; "more rapid reuse" & E & Wikipedia "SpaceX Starbase" \\
+Flight 1 (20 Apr 2023) pad damage, debris "thousands of feet" (USFWS), water-cooled plate dropped to avoid delay & E & Scientific American, May 2023 \\
+Part 450 in force 10 Mar 2021; collective risk 1e-4, individual 1e-6 per launch; aircraft and critical-asset criteria; flight abort rules (450.108) & P & eCFR 14 CFR 450; Federal Register 2020-12-10 \\
+Flight director command before boostback end; software aborts & E & NASASpaceFlight 2024-10-12 \\
+B14 caught Flight 7 (16 Jan 2025), reflown Flight 9 (27 May 2025): 131 days; experiments; broke up \textasciitilde{}1 km above Gulf & E / M & Wikipedia Flight 9, Starship \\
+F9 boosters reflown up to 36 times (Aug 2026) & E & Wikipedia Falcon 9 \\
+Ideal dv 9.43 km/s; 121 kg payload per tonne stage-1 dry mass vs 1000 kg for stage 2 (ratio 8.3) & M & make\_ch21.py, Falcon-9-class model of Chapter 2 \\
+Catch trigger and range safety share the same decision structure; legs-on-ground trade; ship catch worth more & A & authors' argument \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 22, Scaling Up and Rocket Transport}
+\addcontentsline{toc}{section}{Chapter 22, Scaling Up and Rocket Transport}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Square-cube scaling of thrust/weight and tank walls; drag per tonne falls with size & A & elementary scaling argument \\
+Starship/F9 liftoff mass ratio 9.1, base-area ratio 5.9, thrust per base area 1.27 vs 0.71 MN/m\textasciicircum{}2 & M & make\_ch22.py from Chapter 7 values \\
+Ship catch worth \textasciitilde{}8x more per tonne & M & Chapter 21 computation \\
+No ship catch as of 28 Sep 2026; Flight 15 planned to try & E & Wikipedia "SpaceX Starship" \\
+SpaceX 2017 Earth-to-Earth: "under an hour", HK-SG 22, LA-TOR 24, LA-NY 25, NY-PAR 30 min; no timeline & E & TechCrunch 2017-09-28 \\
+AFRL Rocket Cargo (June 2021, 30 tons) being wound down; focus moved to re-entry capsules and Space Force P2D & E & Breaking Defense 2026-09-23 \\
+Minimum-energy arcs: e.g. NY-Paris 5837 km, 6.19 km/s, apogee 1080 km, 23 min; London-Sydney 7.85 km/s, 41 min & M & make\_ch22.py (spherical non-rotating Earth, no air) \\
+Peak ballistic entry deceleration 35-53 g (19 g London-Sydney), Allen-Eggers formula, H = 7.2 km & P (formula) / A (H) / M & Allen \& Eggers 1958, NACA TR-1381 \\
+NASA crew acceleration limits depend on magnitude, direction, duration; special standing-crew limits for Artemis & P / E & NASA OCHMO-TB-024 Rev D (2025) \\
+Passenger rocket must use lift, flatter path or propulsive braking; open-problems list & A & authors' argument \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 23, Safety, Reliability, Regulation and Environment}
+\addcontentsline{toc}{section}{Chapter 23, Safety, Reliability, Regulation and Environment}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Starship 14 flights, 9 successes, 5 failures (28 Sep 2026); Falcon 9 672/675 (Aug 2026) & E & Wikipedia Starship, Falcon 9 \\
+Flight 7 (16 Jan 2025): broke apart, FAA grounding, Debris Response Area, dozens of airline flights diverted/delayed, property damage on Turks and Caicos, no injuries & E & NBC LA / CNBC 2025-01-17 \\
+Engine-out losses per million flights at p = 1e-3: 1000 / 36 / 517 / <1 (contained), 1000 / 1821 / 6909 / 6579 (20 \% uncontained) & M & make\_ch23.py; independence and c are assumptions (A) \\
+N1: 30 NK-15, KORD shuts opposite engine, 4 launches 1969-1972 all failed before staging, fire spread in several & E & Wikipedia "N1 (rocket)" \\
+Beta posterior: Starship 62.5 \% (42-81 \%), F9 99.4 \% (98.9-99.8 \%); 298 failure-free flights for 99 \% at 95 \% & M & make\_ch23.py, uniform prior (A) \\
+Part 450: in force 10 Mar 2021, performance-based, 1e-4 collective, 1e-6 individual, aircraft hazard areas 1e-6 & P & Federal Register 2020; eCFR \\
+Starbase PEA June 2022: no significant impact with >75 mitigations; 18 holidays, 5 weekends; noise/sonic boom notices; wildlife monitoring; not a licence & E & Spaceflight Now 2022-06-13; FAA PEA \\
+Flight 1 pad damage, fire in wildlife area & E & Scientific American 2023 \\
+Deluge: TCEQ violation finding, EPA fine \textasciitilde{}\$148,000 & E & Wikipedia "SpaceX Starbase" \\
+Catch abort as hazard control; returning booster adds constraint near launch site; emissions open question & A & authors' argument \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 24, Limitations and Future Work}
+\addcontentsline{toc}{section}{Chapter 24, Limitations and Future Work}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+Model limits (vehicle parameters assumed, rigid body, engine model, aero, tower effects absent, envelope assumptions, RTK navigation, unequal design effort, one simulator) & A & description of this thesis's own model (Chapters 10-19, Appendix B) \\
+Set-based robust landing under navigation uncertainty exists for lunar landing & P & Lishkova 2024; Kamath 2025 \\
+No robust tower-catch envelope found & E & literature search (docs/lit\_search\_capture\_envelope.md) \\
+Open-source neural catch policy with wind-dependent success & E & DionisMuzenitov starship-catch-sim (2026) \\
+Safety filter around learned policy; spoofing threat model; defences & A & proposed future work \\
+Code-generated embedded solvers & P & Mattingley \& Boyd 2012 \\
+\bottomrule
+\end{longtable}}
+\section*{Chapter 25, Conclusion}
+\addcontentsline{toc}{section}{Chapter 25, Conclusion}
+{\scriptsize
+\begin{longtable}{@{}p{8.6cm}p{1.1cm}p{4.6cm}@{}}
+\toprule Claim & Label & Source \\ \midrule\endhead
+All result numbers & M & Chapter 19 macros (make\_ch19.py) \\
+Mechanism: pin lever arm couples pitch rate to pin position; S's remaining misses are vertical timing & M / A & Chapter 17 envelope; Chapter 19 failure analysis \\
+Summary statements of each part & --- & Chapters 2-23 (see their ledgers) \\
+\bottomrule
+\end{longtable}}

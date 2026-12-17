@@ -1,0 +1,54 @@
+\input{appendices/answers_numbers}
+\chapter{Derivations and Answers to Exercises}
+\label{app:A}
+
+\section{Chapter~\ref{ch:physics}: The Physics of Rocket Flight}
+
+\paragraph{Exercise 1.} Sea level: $F = \mdot v_e + (p_e - p_a)A_e = 250 \times 3000 + (70\,000 - 101\,325)\times 0.8 = \SI{724.9}{kN}$. Vacuum: $F = 750\,000 + 70\,000 \times 0.8 = \SI{806.0}{kN}$. Sea-level $\Isp = F/(\mdot g_0) = 724\,940/(250 \times 9.80665) = \SI{295.7}{s}$. The engine is over-expanded at sea level ($p_e < p_a$), so the pressure term is negative there.
+
+\paragraph{Exercise 2.} $c = 320 \times 9.80665 = \SI{3138}{m/s}$. From \cref{eq:inverse}, $m_{\text{prop}}/m_0 = 1 - e^{-1500/3138} = 0.380$: 38\% of the initial mass must be propellant.
+
+\paragraph{Exercise 3.} The required mass ratio is $R = e^{\Delta v/c}$. With $2c$: $R' = e^{\Delta v/(2c)} = \left(e^{\Delta v/c}\right)^{1/2} = \sqrt{R}$. Doubling the exhaust velocity turns a mass ratio of 16 into 4.
+
+\paragraph{Exercise 4.} \Cref{eq:gravloss_vertical} gives $\Delta v_{\text{grav}} = c(1 - 1/R)/n = 3000 \times 0.9 / n = 2700/n$. At $n = 1.2$: \SI{2250}{m/s}. At $n = 2.0$: \SI{1350}{m/s}. The stronger engine saves \SI{900}{m/s}.
+
+\paragraph{Exercise 5.} $a_T = 900\,000/30\,000 = \SI{30}{m/s^2}$; net deceleration $a_T - g_0 = \SI{20.19}{m/s^2}$. From \cref{eq:stop}: $h = 250^2/(2 \times 20.19) = \SI{1548}{m}$ and $t = 250/20.19 = \SI{12.4}{s}$. Igniting \SI{0.3}{s} late, the booster falls a further $250 \times 0.3 + \tfrac12 g_0 (0.3)^2 = \SI{75}{m}$ and speeds up to \SI{252.9}{m/s}. It now needs \SI{1584}{m} but has only \SI{1472}{m}, and reaches the ground at about \SI{67}{m/s} (ignoring drag and mass loss). A fraction of a second of timing error destroys the vehicle.
+
+\paragraph{Exercise 6.} Holding the boostback $\Delta v$ fixed at the model's \NdvBoostbackRtls\,m/s and reading the payload from \cref{fig:reserve}: an entry burn of \SI{300}{m/s} gives a reserve of about \SI{33.7}{t} and a payload of about \SI{17.6}{t}; \SI{800}{m/s} gives about \SI{43.6}{t} and about \SI{16.3}{t} (extrapolated beyond the plotted range) \tagM. The entry burn matters, but the boostback burn is the largest single term in the return-to-launch-site budget. Running the full code gives slightly different values, because the reserve also changes the trajectory.
+
+\section{Chapter~\ref{ch:06}: Flight in Space}
+Numbers in this section come from \texttt{thesis/appendices/answers.py}.
+
+\paragraph{Exercise 1.} At the high point of the transfer ellipse, $r = \SI{42164}{km}$ and $a = (r_\text{LEO} + r_\text{GEO})/2$; vis-viva gives \SI{\NansvApoGeo}{km/s}. The circular speed there is \SI{3.07}{km/s}, so the second burn is about \SI{1.46}{km/s}, as in \cref{sec:06:hohmann} \tagM.
+
+\paragraph{Exercise 2.} With the plane change done at the high point, the trip costs \SI{\NansgeoTotA}{km/s} from \ang{28.5} and \SI{\NansgeoTotB}{km/s} from \ang{51.6}: \SI{\NansgeoExtra}{km/s} more \tagM.
+
+\paragraph{Exercise 3.} Trans-Mars injection needs \SI{\NanspropA}{t} of propellant with a \SI{120}{t} dry mass and \SI{\NanspropB}{t} with \SI{150}{t}. Both need \NanstankA{} tanker flights of \SI{100}{t} after the \SI{50}{t} left over \tagM; the heavier ship has less spare capacity in the last tanker.
+
+\paragraph{Exercise 4.} A plane change costs $2v\sin(i/2)$, proportional to the speed $v$ at the moment of the turn. Far from the Earth the spacecraft moves slowly, so the same turn costs much less.
+
+\section{Chapter~\ref{ch:07}: The SpaceX Fleet}
+\paragraph{Exercise 1.} Falcon~Heavy (\NkfhPayFrac\,\%). Cost per kilogram also depends on what each flight costs and on how many parts are reused; a higher payload fraction with an expended centre core may cost more per kilogram than a lower fraction with everything reused \tagA.
+
+\paragraph{Exercise 2.} The centre core burns longer, so it separates higher and faster, with less propellant left. Cancelling a larger speed needs more $\Delta v$, and by the rocket equation that needs exponentially more propellant, which it does not have without giving up payload.
+
+\section{Chapter~\ref{ch:20}: Real-Time Implementation}
+\paragraph{Exercise 2.} With two engines at full thrust (\SI{4.9}{MN}) and a mass of about \SI{330}{t}, the largest net deceleration is about \SI{5}{m/s^2}. The booster can stop only if $v^2/(2 \times 5) $ is less than its height above the arms. Along the nominal path printed by the demo this holds only in the last seven or eight seconds of the approach, which matches the demo: failures at \SI{22}{s} are survivable, at \SI{12}{s} they are not \tagM.
+
+\section{Chapter~\ref{ch:21}: Ground Systems and Operations}
+\paragraph{Exercise 1.} About \SI{\NanslossRef}{kg} of payload per tonne of first-stage mass with the \SI{17.5}{t} reference, against \SI{\NanslossRefA}{kg} with \SI{22.8}{t}: the same order \tagM.
+
+\paragraph{Exercise 2.} Extra mass on the last stage reaches the final orbit with it; at fixed $\Delta v$ the final mass is fixed, so every kilogram of extra structure replaces one kilogram of payload.
+
+\section{Chapter~\ref{ch:22}: Scaling Up and Rocket Transport}
+\paragraph{Exercise 2.} A heavier or more streamlined body slows down lower in the atmosphere, where the air is denser and its speed falls faster. In the Allen--Eggers solution these two effects cancel exactly for the peak deceleration, which depends only on entry speed, angle and the scale height.
+
+\paragraph{Exercise 3.} It helps. The ground at Los Angeles moves east at about \SI{\NansvRotLA}{m/s} \tagM; a rocket launched east keeps that speed, and the destination also moves east while the rocket flies.
+
+\section{Chapter~\ref{ch:23}: Safety and Reliability}
+\paragraph{Exercise 1.} With $p = 10^{-3}$, 33 engines with three-out tolerance become worse than nine engines with one-out tolerance once about \NanscCross\,\% of failures are uncontained \tagM. Containment matters more than engine count.
+
+\paragraph{Exercise 2.} \NansnThreeNines{} flights in a row without failure \tagM.
+
+\section{Other chapters}
+Answers for the remaining exercises are open-ended or are given by running the chapter's script; see Appendix~\ref{app:G}.

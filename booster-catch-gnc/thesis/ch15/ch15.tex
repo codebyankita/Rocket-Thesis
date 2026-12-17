@@ -1,0 +1,140 @@
+%% ============================================================================
+%% Chapter 15: Flight Software Architecture and Engineering
+%% Label: Supporting. Writing phase: 2.
+%% Code: thesis/ch15/figures/make_ch15.py. Macros: \Ni.
+%% ============================================================================
+\input{ch15/ch15_numbers}
+
+\chapter{Flight Software Architecture and Engineering}
+\label{ch:15}
+\chapterstatus{Supporting}{2}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+The guidance, navigation and control of the earlier chapters are just equations until a computer runs them, on time, every time, while sensors fail, radiation flips bits and the rocket shakes. Flight software is the engineering that makes the equations safe to fly. This chapter explains how such software is organised, how it meets hard deadlines, how it survives failures with redundancy and voting, the coding rules and tests used for it, the open frameworks NASA offers, and what SpaceX has said in public about its own software. Two small experiments use this thesis's own code: voting between three faulty sensors, and checking whether our guidance laws would fit in a real-time schedule.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The guidance laws of Chapter~\ref{ch:18} are only useful if they can run on a flight computer within their deadlines. This chapter gives the timing check, and Chapter~\ref{ch:20} measures the real-time cost more carefully.
+
+% ----------------------------------------------------------------------------
+\section{Anatomy of a flight software stack}
+\label{sec:15:stack}
+
+The main point: flight software is layered; the hardware and operating system are hidden behind interfaces, and the mission logic is a set of components that exchange messages.
+
+A typical stack, from the bottom: the processor and its boot code; a real-time operating system (RTOS) or a real-time-patched Linux; an abstraction layer that hides the operating system; services for time, messages, commands, telemetry, parameters and files; and the applications: navigation, guidance, control, sequencing, fault protection and payload. NASA's core Flight System (cFS), for example, is assembled from a core executive (cFE), an operating-system abstraction layer (OSAL), a platform support package (PSP) and ``a selection of flight apps'' \cite{nasa_cfs} \tagP. Separating the layers lets the same application run on a laptop for testing and on the flight computer for flight.
+
+% ----------------------------------------------------------------------------
+\section{Real-time scheduling and deterministic execution}
+\label{sec:15:rt}
+
+The main point: in a hard real-time system a late answer is a wrong answer; designers check \emph{before} flight that every task meets its deadline in the worst case.
+
+Periodic tasks are often scheduled by \emph{rate-monotonic} priority: the faster the task, the higher its priority. Liu and Layland proved that $n$ periodic tasks with worst-case execution times $C_i$ and periods $T_i$ always meet their deadlines under this scheme if the processor utilisation
+\begin{equation}
+  U = \sum_{i=1}^{n} \frac{C_i}{T_i} \le n\left(2^{1/n} - 1\right)
+  \label{eq:15:ll}
+\end{equation}
+\cite{liu1973}. For two tasks the bound is \NillBound\,\%; for many tasks it approaches 69\,\%.
+
+\paragraph{Our own flight software.} \Cref{tab:15:timing} lists measured execution times of this thesis's code \tagM: the 100\,Hz loop (navigation propagation, thrust allocation, envelope check for the arm-closing trigger), and the guidance re-planning of B and S, from their Chapter~\ref{ch:18} tuning flights. These are Python times on a shared cloud machine, and C++ on a flight computer would be very different (Chapter~\ref{ch:20}); what matters here is the structure.
+
+\begin{table}[t]
+\centering\small
+\caption{Execution times of the thesis flight software (Python, cloud machine) \tagM. For guidance: median and 99th-percentile time per re-plan (median over the 200 tuning flights), and the worst 99th percentile of any flight.}
+\label{tab:15:timing}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Task & Period & Time (median / p99) & Utilisation (p99) \\
+\midrule
+Navigation propagation & \SI{10}{ms} & \SI{\NinavMed}{\micro s} / \SI{\NinavP}{\micro s} & \\
+Thrust allocation & \SI{10}{ms} & \SI{\NiallocMed}{\micro s} / \SI{\NiallocP}{\micro s} & \\
+Envelope check (trigger) & \SI{10}{ms} & \SI{\NitrigMed}{\micro s} / \SI{\NitrigP}{\micro s} & \\
+\emph{100\,Hz loop total} & \SI{10}{ms} & & \NiUcore\,\% \\
+Guidance B re-plan & \NiperiodB\,s & \NisolveBMed\,/\,\NisolveBP\,ms (worst \NisolveBWorst\,ms) & \NiUB\,\% \\
+Guidance S re-plan & \NiperiodS\,s & \NisolveSMed\,/\,\NisolveSP\,ms (worst \NisolveSWorst\,ms) & \NiUS\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two lessons follow. First, a guidance solve of tens or hundreds of milliseconds cannot run inside a \SI{10}{ms} control loop: it must be a separate, lower-priority task, and the fast loop must keep flying the \emph{last} plan while the next one is computed, exactly as the guidance laws of Chapter~\ref{ch:18} do. Second, the total utilisation computed with 99th-percentile times (\NiUtotS\,\% with S, \NiUtotB\,\% with B) is below the two-task bound, but the Liu--Layland test needs \emph{worst-case} times, and S's worst measured solve is longer than its re-plan period. So S, as measured, fails the very test this section describes; B passes. Optimisation solvers have variable run time, so a flight implementation needs an iteration limit and a fallback plan for a late or failed solve (Chapter~\ref{ch:18}).
+
+% ----------------------------------------------------------------------------
+\section{Redundancy and voting}
+\label{sec:15:redundancy}
+
+The main point: with three copies of a sensor or computer, the middle value (median) masks one failed copy; with two copies you can see that something is wrong, but not which one.
+
+Falcon~9 is reported to use triple-redundant flight computers, and SpaceX engineers have described flight software running on three dual-core x86 processors whose results are compared \cite{newstack2020,wiki_falcon9} \tagE. The principle is \emph{triple modular redundancy}: three copies, and a voter that takes the majority, or for continuous signals the median.
+
+\paragraph{Experiment.} Three rate sensors measure a slow manoeuvre with small noise. At \SI{5}{s} channel~2 sticks at its last value; from \SI{12}{s} channel~3 drifts slowly \tagA. \Cref{fig:15:voting} compares four schemes \tagM:
+\begin{itemize}
+  \item \textbf{Average}: one failed channel pulls the answer away, up to \SI{\NierrAvgMax}{mrad/s}.
+  \item \textbf{Median}: masks the stuck channel, but once two channels are bad the median can be bad too (up to \SI{\NierrMedMax}{mrad/s}).
+  \item \textbf{Median with fault isolation (naive)}: channel~2 is detected and isolated at \SI{\NiisoTwo}{s}. Then only two channels remain. When channel~3 starts drifting, the two disagree, and a rule that compares each with their mean cannot tell which is wrong: it isolated the \emph{healthy} channel~1 at \SI{\NiisoOneNaive}{s} and followed the drifting one.
+  \item \textbf{With analytic redundancy}: a third, independent opinion, here a noisier estimate of the rate from a model \tagA, breaks the tie. The drifting channel is isolated at \SI{\NiisoThreeAr}{s}, later because the model is noisier, and the error returns to the noise level.
+\end{itemize}
+This is why systems that must survive two failures carry more than three channels, or a model-based check.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.66\textwidth]{fig15_voting}
+  \caption{Error of four voting schemes with three rate sensors; channel~2 sticks at \SI{5}{s}, channel~3 drifts from \SI{12}{s} \tagM.}
+  \label{fig:15:voting}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\section{Fault detection, isolation and recovery}
+\label{sec:15:fdir}
+
+The main point: FDIR software watches for symptoms, decides which part failed, and switches to a safe configuration, without overreacting to noise.
+
+The experiment above shows the three steps: \emph{detection} (a residual exceeds a threshold), \emph{isolation} (which unit is at fault), and \emph{recovery} (exclude it and continue, or change mode). The design trade-off is between missed faults and false alarms; the persistence counter (here 20 consecutive samples) trades detection delay for fewer false alarms. Engine controllers do the same for pressures and temperatures (Chapter~\ref{ch:03}: the CRS-1 engine shutdown), and the catch has its own aborts (Chapter~\ref{ch:18}). A badly set abort is itself a hazard: on Flight~5 a misconfigured abort was ``one second away'' from sending a healthy booster into the ground beside the tower \cite{space2024nearabort} \tagE.
+
+% ----------------------------------------------------------------------------
+\section{Safety-critical coding rules}
+\label{sec:15:rules}
+
+The main point: flight code is written in a restricted style that makes it analysable: no surprises in memory, control flow or timing.
+
+\paragraph{JPL ``Power of Ten''.} Holzmann's ten rules \cite{holzmann2006} are: simple control flow (no recursion or jumps); a fixed upper bound on every loop; no dynamic memory after initialisation; short functions; assertions; smallest possible scope for data; check every return value and parameter; minimal preprocessor use; restricted pointers; and all compiler warnings on and fixed. The thesis Python code does not follow them (it allocates memory and calls a convex solver with variable run time); a flight version would (Chapter~\ref{ch:20}).
+
+\paragraph{NASA requirements.} NASA's software engineering requirements, NPR~7150.2, classify software from Class~A, human-rated space software that ``directly interact[s] with human space flight systems'', and Class~B, uncrewed space software that ``should perform reliably to accomplish primary mission objectives'', down to Class~F, business and IT software \cite{nasa_npr7150} \tagP. The class sets how much process, review and testing is required; safety-critical software must be at least Class~D. NASA-STD-8739.8 sets the matching software assurance and software safety requirements \cite{nasa_std8739} \tagE.
+
+% ----------------------------------------------------------------------------
+\section{Testing: unit, software-in-the-loop, hardware-in-the-loop}
+\label{sec:15:test}
+
+The main point: flight software is tested at increasing levels of realism, from single functions to the real computer wired to simulated sensors.
+
+\begin{itemize}
+  \item \textbf{Unit tests} check single functions. This thesis has an automated test suite (\texttt{tests/}), run on every change; Appendix~\ref{app:D} gives its size at release.
+  \item \textbf{Software-in-the-loop (SIL)}: the flight software runs against a simulated vehicle on an ordinary computer. The campaign simulator of Chapter~\ref{ch:18} is a SIL test bed: the guidance sees only estimated states and its outputs pass through modelled actuators.
+  \item \textbf{Hardware-in-the-loop (HIL)}: the flight computer itself, with real cables and timing, is connected to a real-time simulation of sensors and actuators. It finds timing and interface faults that SIL cannot. This thesis has no HIL.
+\end{itemize}
+
+% ----------------------------------------------------------------------------
+\section{Open frameworks: NASA F Prime and core Flight System}
+\label{sec:15:frameworks}
+
+\textbf{F Prime} is ``a reusable, multi-mission flight software framework designed for CubeSats, small spacecraft, and instruments'', released as open source in 2017; it flew the Ingenuity Mars helicopter and runs on several CubeSats \cite{jpl2021fprime} \tagP. Its components connect through typed ports, and it provides commanding, telemetry, parameters and sequencing out of the box. \textbf{cFS} is ``a generic flight software architecture framework used on flagship spacecraft, human spacecraft, cubesats, and Raspberry Pi'', released under the Apache~2.0 licence, and runs on Linux, RTEMS and VxWorks \cite{nasa_cfs} \tagP. Either would be a natural home for a flight version of this thesis's guidance (Chapter~\ref{ch:20}).
+
+% ----------------------------------------------------------------------------
+\section{What SpaceX has said publicly about its software}
+\label{sec:15:spacex}
+
+SpaceX's flight software is proprietary. Public statements are few and must be dated:
+\begin{itemize}
+  \item \textbf{2017}: Falcon~9's landing guidance was described as onboard convex optimisation with solver code generated by Stanford-developed software \cite{nextgov2017} \tagE (Chapter~\ref{ch:12}).
+  \item \textbf{June 2020} (Reddit AMA, as reported in October 2020): ``We use C++ for all vehicle control systems, Python for tools, testing and automation'' and JavaScript, HTML and CSS for Dragon's displays; the team maintains its own copy of the Linux kernel, ``mostly unmodified'' \cite{newstack2020} \tagE. The same report describes Falcon~9's software running on three dual-core x86 processors, with disagreements resolved by discarding the result \tagE.
+\end{itemize}
+Nothing public describes the catch software. Everything in Part~III is our own model.
+
+% ----------------------------------------------------------------------------
+\section{Security of flight and ground software}
+\label{sec:15:security}
+
+The main point: a launch system is a networked cyber-physical system; the ground segment, the update path and the radio links are attack surfaces.
+
+Threats include tampered software updates, compromised ground stations or developer machines, spoofed commands on the uplink, spoofed navigation signals (GNSS spoofing would directly corrupt the catch, Chapter~\ref{ch:11}), and insider threats. Standard defences are signed software images verified at boot, authenticated and encrypted command links, separation of flight-critical networks from others, independent cross-checks of navigation (inertial versus GNSS, Chapter~\ref{ch:11}), and logging for forensics \tagA. The thesis does not model security; it is listed as future work (Chapter~\ref{ch:24}).
+
+% ----------------------------------------------------------------------------

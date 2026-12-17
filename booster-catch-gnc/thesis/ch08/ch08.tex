@@ -1,0 +1,89 @@
+%% ============================================================================
+%% Chapter 8: A Complete Mission, Launch to Catch
+%% Label: Supporting. Writing phase: 2.
+%% Code: thesis/ch08/figures/make_ch08.py (timeline figure and event table).
+%% ============================================================================
+
+\chapter{A Complete Mission, Launch to Catch}
+\label{ch:08}
+\chapterstatus{Supporting}{2}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+This chapter follows one real flight from start to end: Starship's fifth test flight on 13~October 2024, the first time a booster was caught by its tower. Each phase is described in the order it happens, what the vehicle does, and why, with pointers to the chapter that explains the physics. A Falcon~9 flight is shown alongside, to show what is the same and what is different when a booster lands on its legs instead of being caught.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The thesis studies only the last \SI{25}{s} of the booster's flight. This chapter shows where those seconds sit in a whole mission, and which earlier phases set the starting conditions of the catch (Chapter~\ref{ch:16}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig08_timeline}
+  \caption{Published timelines of Starship Flight~5 (13~October 2024) \cite{wiki_ift5} and of a Falcon~9 Starlink launch \cite{sfn2020timeline} \tagE. Numbers refer to \cref{tab:08:events}.}
+  \label{fig:08:timeline}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\caption{Events of \cref{fig:08:timeline}, times after liftoff (h:mm:ss) as published \tagE.}
+\label{tab:08:events}
+\begin{tabular}{@{}rll@{}}
+\toprule
+\# & Time & Event \\
+\midrule
+\csname @@input\endcsname ch08/ch08_events.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\section{Launch and ascent}
+\label{sec:08:ascent}
+
+Flight~5 lifted off from Starbase, Texas, at 12:25~UTC on 13~October 2024, with Super Heavy Booster~12 and Ship~30 \cite{wiki_ift5} \tagE. In the hours before, methane and liquid oxygen were loaded into both stages, ending about three minutes before launch, and both stages ran an engine-chill step \cite{wiki_ift5} \tagE; cooling the engines first keeps the cold propellant from boiling in warm pumps at start \tagA. The 33 booster engines light three seconds before liftoff; the vehicle then rises through the thick lower air, turning gradually towards its target path (a gravity turn, Chapter~\ref{ch:physics}). At T+1:02 the booster throttles down for max-Q, the moment of highest dynamic pressure (Chapter~\ref{ch:05}) \cite{wiki_ift5} \tagE; Falcon~9's timeline gives max-Q at T+1:13 \cite{sfn2020timeline} \tagE.
+
+\section{Engine cutoff and stage separation}
+\label{sec:08:sep}
+
+At T+2:35 most of the booster's engines shut down (MECO). Five seconds later the ship lights its own engines while still attached, and the stages separate: hot staging (Chapter~\ref{ch:04}) \cite{wiki_ift5} \tagE. Falcon~9 separates cold: its nine engines stop at T+2:33, the stages separate three seconds later and the upper stage lights at T+2:43 \cite{sfn2020timeline} \tagE.
+
+\section{Boostback burn}
+\label{sec:08:boostback}
+
+A booster that must come back to its launch site is moving away from it at more than a kilometre per second at separation. It flips around and fires its engines against its direction of travel to cancel that speed and send itself back: the \emph{boostback burn}. On Flight~5 it ran from T+2:45 to T+3:41 \cite{wiki_ift5} \tagE. Chapter~\ref{ch:physics} computed the cost: return to the launch site needs much more propellant than landing on a ship downrange, which is why Falcon~9 often lands on a drone ship and skips the boostback (its 2020 Starlink booster landed \SI{620}{km} out at sea \cite{sfn2020timeline} \tagE). Two seconds after the boostback, Super Heavy dropped the ring used for hot staging \cite{wiki_ift5} \tagE.
+
+\section{Coast and entry}
+\label{sec:08:entry}
+
+After boostback the booster coasts on a ballistic path, high above most of the air. As it falls back into the atmosphere, drag and heating grow quickly (Chapter~\ref{ch:05}). Falcon~9 lights some engines for an \emph{entry burn} ``to slow down for landing'' \cite{sfn2020timeline} \tagE, which limits heating and loads. The published Flight~5 timeline lists no entry burn for Super Heavy \cite{wiki_ift5} \tagE.
+
+\section{Aerodynamic descent on grid fins}
+\label{sec:08:fins}
+
+The booster falls engines-first. In this phase the air is the brake, and the grid fins at the top steer it towards the landing site (Chapter~\ref{ch:05}); the vehicle's natural stability when falling engines-first helps. On Flight~5 the booster was still supersonic until about T+6:08 \cite{wiki_ift5} \tagE. Chapter~\ref{ch:14} showed that grid fins are powerful at high dynamic pressure and weak near the end, when the booster is slow; then the engines must do the steering.
+
+\section{Landing burn and engine shutdown sequence}
+\label{sec:08:landing}
+
+At T+6:30, at about one kilometre altitude, Super Heavy lights its 13 inner engines, then shuts down the middle ring of ten and finishes the descent on the three centre engines \cite{wiki_ift5,nsf2024ift5,wiki_superheavy} \tagE. Falcon~9 does the same with fewer engines. The difference that matters is minimum thrust. A Falcon~9 booster cannot hover, so its landing burn is timed to reach zero speed exactly at the ground (Chapter~\ref{ch:physics}). Super Heavy on three engines can just hover near its catch mass (Chapters~\ref{ch:09} and~\ref{ch:14}) \tagM; on Flight~5 it slowed to a near hover and slid sideways into the tower (Chapter~\ref{ch:17}).
+
+This is the part of the flight that the thesis simulates: the last \SI{25}{s} of the landing burn on the three centre engines, from about \SI{1.2}{km} above the catch point (Chapter~\ref{ch:16}).
+
+\section{The catch: arms, catch pins, timing}
+\label{sec:08:catch}
+
+At T+6:54 the landing burn ended and the tower arms held the booster \cite{wiki_ift5} \tagE. As described in Chapter~\ref{ch:17}, the arms closed around the booster; the booster then slid down bumpers until its catch pins rested on shock-absorbing rails, and jackscrews lined it up with stabilizer pins \cite{nsf2024ift5} \tagE. The catch had to be commanded by the flight director before the boostback finished, and software would abort it if a system critical to the catch was not healthy \cite{nsf2024ift5} \tagE. Chapter~\ref{ch:17} turned this sequence into the catch envelope, and Chapters~\ref{ch:18} and \ref{ch:19} compare guidance laws for reaching it.
+
+\section{Meanwhile, the upper stage}
+\label{sec:08:ship}
+
+While the booster returned, Ship~30 continued to space and cut off its engines at T+8:27, on a trajectory that does not complete an orbit \cite{wiki_ift5} \tagE. It began atmospheric re-entry at T+48:03, protected by its tile heat shield (Chapter~\ref{ch:04}), slowed through the speed of sound at T+1:02:34, flipped upright and fired its engines at T+1:05:15 to T+1:05:20, and splashed down in the Indian Ocean at T+1:05:40, close to a buoy placed there in advance \cite{wiki_ift5} \tagE.
+
+\section{Annotated timeline of a real flight}
+\label{sec:08:timeline}
+
+\Cref{fig:08:timeline} and \cref{tab:08:events} put the two flights side by side. Three things stand out:
+\begin{itemize}
+  \item the booster's whole flight lasts about seven minutes, of which the part this thesis studies is the last 25 seconds;
+  \item the booster flight of Super Heavy (\num{414}\,s from liftoff to catch) and of Falcon~9 (\num{504}\,s to landing on a distant ship) are of similar length, but Super Heavy returns to where it started;
+  \item the upper stage's flight is ten times longer and happens almost entirely after the booster is home.
+\end{itemize}
+For dates and outcomes of other Super Heavy flights, see Chapter~\ref{ch:17} and Appendix~\ref{app:C}.

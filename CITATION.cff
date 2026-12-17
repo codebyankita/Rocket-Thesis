@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "If you use this thesis or its code, please cite it as below."
+title: "Catching a Falling Rocket: The Physics, Engineering and Software of Reusable Launch Vehicles, with Convex-Optimization Guidance for Tower-Caught Boosters"
+type: software
+authors:
+  - family-names: Virani
+    given-names: Ankita
+    affiliation: "University of Colorado Boulder"
+    orcid: "https://orcid.org/0009-0007-5790-3680"
+  - family-names: Kapadiya
+    given-names: Mohit
+    affiliation: "TOTM Labs"
+date-released: 2026-11-12
+license:
+  - MIT
+  - CC-BY-4.0
+repository-code: "https://github.com/codebyankita/Rocket-Thesis"
+keywords:
+  - reusable launch vehicles
+  - powered descent guidance
+  - successive convexification
+  - convex optimization
+  - tower catch
+  - Monte Carlo evaluation
+  - pre-registration
+  - flight software
+abstract: >-
+  An independent technical thesis with open code on reusable rocket boosters. It
+  derives a catch envelope for a tower-caught Super Heavy-class booster from public
+  geometry and compares three guidance laws (classical, 3-DoF box MPC, 6-DoF
+  successive convexification) in a pre-registered Monte Carlo campaign of 1000
+  paired flights, with exploratory tests of computation delay and strong wind.
+preferred-citation:
+  type: report
+  title: "Catching a Falling Rocket: The Physics, Engineering and Software of Reusable Launch Vehicles, with Convex-Optimization Guidance for Tower-Caught Boosters"
+  authors:
+    - family-names: Virani
+      given-names: Ankita
+      orcid: "https://orcid.org/0009-0007-5790-3680"
+    - family-names: Kapadiya
+      given-names: Mohit
+  year: 2026
+  month: 11
+  url: "https://github.com/codebyankita/Rocket-Thesis"
+# After Zenodo publishes the record, add its DOI on the next line (and under preferred-citation):
+# doi: 10.5281/zenodo.XXXXXXX

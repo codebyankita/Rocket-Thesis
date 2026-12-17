@@ -1,0 +1,208 @@
+%% ============================================================================
+%% Chapter 17: The Capture Envelope
+%% Label: Core. Writing phase: 1.
+%% Code: capture/envelope.py; thesis/ch17/figures/make_ch17.py (macros \Ne in ch17_numbers.tex,
+%% parameter rows in ch17_params.tex). Tests: tests/test_ch17.py.
+%% ============================================================================
+\input{ch17/ch17_numbers}
+
+\chapter{The Capture Envelope}
+\label{ch:17}
+\chapterstatus{Core}{1}{Draft v0.1 (2026-10-28)}
+
+\begin{plainbox}
+Think of catching a heavy box that someone lowers to you on a rope. You hold your arms apart, the box comes down between them, you close your arms, and the box rests on your forearms. It only works if the box is between your arms, not swinging too fast, not tilted too much, and still above your forearms when they close. These conditions are the \emph{catch envelope}: the set of states from which a catch succeeds.
+
+A tower catch is the same idea, but the box is a 70\,m booster and the arms are steel. This chapter writes the envelope down. Every limit comes with its reason: which part of the hardware it protects. SpaceX does not publish the sizes of its tower arms, so we cannot give the true numbers. We give a method, our best-guess numbers with ranges, and a study of which limit matters most.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} The research question compares guidance methods by how often they put the booster \emph{inside the catch envelope}. If the envelope is wrong, the comparison measures the wrong thing. The literature search (\texttt{docs/lit\_search\_capture\_envelope.md}) found three open-source catch simulators that use an envelope. None of them shows how its numbers were derived \cite{aidenn8_2026,muzenitov2026,catchsim2026}. This chapter is contribution~3 of the research design. We fix it here, before we run any guidance comparison. The pre-registration file (\texttt{docs/preregistration.md}) freezes it.
+
+% ----------------------------------------------------------------------------
+\section{Related work: landing pads, drone ships, mid-air capture, tower catch}
+\label{sec:17:related}
+
+The main point: in convex guidance, it is standard to write the landing target as a \emph{set} of allowed final states. It is not standard to derive that set from the catch hardware.
+
+\paragraph{Landing on legs.} Falcon~9 lands on four legs, on a pad or a drone ship \cite{spacex_f9}. Here the envelope is wide: the legs spread the footprint, the pad is large, and the legs crush to absorb the touchdown. \Cref{sec:17:pad} puts numbers on this.
+
+\paragraph{Terminal sets in convex guidance.} Szmuk and Açıkmeşe fix the final state to a point (zero velocity, upright, zero rate) \cite{szmuk2018}. Eren, Dueri and Açıkmeşe compute the sets of states that can still reach a landing target \cite{eren2015}. Lishkova and co-authors keep the final state inside a convex landing region and tighten the constraints for navigation errors \cite{lishkova2024}. Kamath and co-authors extend this to robust controllable tubes \cite{kamath2025}. Sow and co-authors write spacecraft soft-capture tolerances (position, relative speed, approach cone) as convex constraints \cite{sow2024}. We use these methods, but none of them deals with a tower catch.
+
+\paragraph{Other catch systems.} Blue Origin patents describe a rocket that hooks a cable on a ship, with a simulated capture window of 100 by 60\,ft \cite{blueorigin_us12515823} \tagP. China's Long March~10B booster was caught by a cable net on a ship in July 2026 \cite{astronomy2026lm10} \tagE. No tolerance numbers are public for either.
+
+\paragraph{Tower-catch simulators.} \Cref{tab:17:prior} lists the three open-source projects. Their envelopes disagree by a factor of ten in position and six in tilt. None of them says where its numbers come from. Only one puts any part of its envelope inside the optimizer (position and velocity). Its own design note says that tilt and rate are not modelled there \cite{muzenitov2026}.
+
+\begin{table}[t]
+\centering\small
+\caption{Catch envelopes in open-source tower-catch simulators (as published, 2026) \tagE. ``--'': no limit.}
+\label{tab:17:prior}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Project & Position & Descent & Sideways & Tilt & Rate \\
+ & (m) & (m/s) & (m/s) & (deg) & (deg/s) \\
+\midrule
+Aidenn8 \cite{aidenn8_2026} & 1 & 1.5 & 0.5 & 3 & -- \\
+Muzenitov \cite{muzenitov2026} & 10 & 5 & 2 & 3 & 5 \\
+Hypnotic008 \cite{catchsim2026} & 1 & 1 & 0.5 & 0.5 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\section{Catch geometry: tower, arms, catch pins, booster}
+\label{sec:17:geometry}
+
+The main point: public sources describe the \emph{sequence} of the catch but give no dimensions. So every dimension except the diameter is an assumption, with a range.
+
+\paragraph{What is public.} Super Heavy has a diameter of \SI{9}{m} \cite{wiki_superheavy} \tagE. It was caught by the tower on flights 5, 7 and 8 (October 2024 to March 2025) \cite{wiki_superheavy_list} \tagE. The sequence on flight~5, as reported, was:
+\begin{enumerate}
+  \item The booster slows to a near hover beside the tower and slides sideways to line up with the two arms \cite{wiki_ift5} \tagE.
+  \item The arms close around the booster while its engines still run \cite{wiki_ift5} \tagE.
+  \item The booster slides down bumpers on the arms until its catch pins rest on rails on top of the arms. The rails compress to absorb the shock. Then jackscrews move the booster along the arms to line it up with stabilizer pins \cite{nsf2024ift5} \tagE.
+\end{enumerate}
+For the Block~3 booster, SpaceX says the catch point moved lower ``to align with the tower catch arms'' and is combined with the grid fins \cite{spacex2025gridfin} \tagE. This comes from a SpaceX post, which we read as quoted by a news site. The software can abort the catch. On flight~5, a wrongly set abort was ``one second away'' from crashing a healthy booster into the ground next to the tower \cite{space2024nearabort} \tagE. We found no published tolerance, arm length, arm gap, rail length, pin size or closing time.
+
+\paragraph{Our model.} \Cref{fig:17:geometry} shows the parts and \cref{tab:17:params} gives every dimension. We use a tower frame with its origin on the nominal booster axis at rail height: $x$ along the arms, away from the tower; $y$ across, from arm to arm; $z$ up. The state that matters is the state when the arms \emph{start} to close. The arms then take $t_c$ seconds to close. We assume that during this time the booster keeps its velocity and angular velocity \tagA. In this method, each limit follows from a named reason. So anyone with better numbers can replace ours and rerun \texttt{make\_ch17.py}.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\textwidth}{!}{\input{ch17/tikz/fig17_geometry}}
+  \caption{Catch geometry. (a) Top view: two arms, open, with a rail on top of each; the booster's two catch pins must land on the rails. (b) Side view: the pins are $\ell$ above the centre of mass and $\ell_b$ above the engine skirt; $h$ is the pin height above the rail. Not to scale; all dimensions except $D$ are assumptions.}
+  \label{fig:17:geometry}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\caption{Geometry parameters: nominal value and the range used in the sensitivity study. Generated from \texttt{capture/envelope.py}.}
+\label{tab:17:params}
+\begin{tabular}{@{}lp{6.3cm}rlll@{}}
+\toprule
+Symbol & Meaning & Nominal & Range & Unit & \\
+\midrule
+\csname @@input\endcsname ch17/ch17_params.tex 
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ----------------------------------------------------------------------------
+\section{From geometry to limits}
+\label{sec:17:limits}
+
+The main point: the envelope must be written for the \emph{catch pins}, not for the centre of mass. The pins are $\ell \approx \SI{40}{m}$ above the centre of mass, so one degree of tilt moves them \SI{\NeLpinshift}{m}.
+
+Let $\mathbf p$ and $\mathbf v$ be the position and velocity of the centre of mass, $R$ the attitude, $\mathbf b_3 = R\mathbf e_3$ the booster axis, $\mathbf b_2 = R\mathbf e_2$ the direction to the $+y$ pin, and $\boldsymbol\omega$ the angular velocity. The point on the axis at pin height and its velocity are
+\begin{equation}
+  \mathbf s = \mathbf p + \ell\,\mathbf b_3, \qquad \dot{\mathbf s} = \mathbf v + \boldsymbol\omega\times\ell\,\mathbf b_3 ,
+  \label{eq:17:pinpoint}
+\end{equation}
+and the two pin centres are $\mathbf s \pm r_p\mathbf b_2$ with $r_p = D/2 + p_o/2$. Each limit below must hold at the start of closing ($\tau = 0$) and at its end ($\tau = t_c$). With constant velocities, the motion changes linearly with $\tau$, so checking the two ends is enough.
+
+\begin{enumerate}
+  \item \textbf{Pins on the rails (along the arm, $x$).} Each pin centre must stay on the free part of the rail. This is also the range that the jackscrews can correct:
+  $|x_{\text{pin}}| \le X_r = (L_r - p_w)/2 = \SI{\NeLx}{m}$.
+  \item \textbf{Inside the open arms ($y$).} $|s_y| \le Y_g = (g_o - D)/2 - c_y = \SI{\NeLy}{m}$.
+  \item \textbf{Sideways speed into the bumpers.} $\|\dot{\mathbf s}_{xy}\| \le v_s$, so the arms are not hit hard sideways.
+  \item \textbf{Pins still above the rails when the arms are closed.} The lower pin must be at least $c_z$ above the rail at $\tau = t_c$; otherwise the arms close above the pins.
+  \item \textbf{Pins inside the bumper band.} The higher pin must be at most $H_b$ above the rail at $\tau = 0$. If it is higher, the arms close on a part of the tank that is not built for this.
+  \item \textbf{Drop onto the rails.} After the arms close, the engines stop and the booster falls onto the rails. The shock absorbers can stop a falling mass within their stroke $s$, at $n$ times gravity, only if the impact speed is below
+  \begin{equation}
+    v_{\text{imp}} = \sqrt{2 s g (n-1)} = \SI{\NeLvimpact}{m/s},
+    \label{eq:17:vimp}
+  \end{equation}
+  so $v_{\text{pin}}^2 + 2 g\, h(t_c) \le v_{\text{imp}}^2$. Here $v_{\text{pin}}$ is the falling speed of the lower pin and $h(t_c)$ is the height of the higher pin at the end of closing. The $(n-1)$ appears because gravity keeps pulling while the absorbers work.
+  \item \textbf{Tilt against the bumpers.} A tilted body pushes into the bumper band, and the bumpers give way by at most $\delta_b$. So: tilt $+ t_c\|\boldsymbol\omega_{xy}\| \le \arcsin(\delta_b/H_b) = \NeLtiltbumper^\circ$.
+  \item \textbf{Engine skirt clears the tower.} The skirt is $\ell_b$ below the pins. If the top leans away from the tower, the skirt swings toward it: $c_T + s_x - \ell_b\,b_{3,x} \ge 0$ at both ends of the closing. With the pins on target this allows $\arcsin(c_T/\ell_b) = \NeLtilttower^\circ$.
+  \item \textbf{Roll alignment.} The jackscrews only move the booster along the arms; they cannot turn it. Roll error plus roll during closing must stay inside the stabilizer-pin range: $|\phi| + t_c|\omega_z| \le \arcsin(e_s/r_p) = \NeLroll^\circ$.
+\end{enumerate}
+
+\Cref{tab:17:limits} gives the one-at-a-time limits that follow (all other errors zero) \tagM. Two results need comment.
+
+\paragraph{The descent speed is limited by time, not by the shock absorbers.} \Cref{fig:17:vertical} shows the vertical window. The booster keeps descending while the arms close. Its pins must not drop below the rails before the arms are shut. The pins must also start below the top of the bumper band. Together these give $v_{\text{down}} \le (H_b - c_z)/t_c = \SI{\NeLvdown}{m/s}$. This is far below the \SI{\NeLvimpact}{m/s} that the shock absorbers can take. This matches the reported ``near hover'' \cite{wiki_ift5}. It is also why a descent limit of \SIrange{1}{5}{m/s} (\cref{tab:17:prior}) is not safe for this design unless the arms close much faster than we assume.
+
+\paragraph{Attitude and rate use up the position budget.} By \cref{eq:17:pinpoint}, a pitch rate of $\omega$ moves the pins by $\ell\,\omega\,t_c$ during the closing. With the nominal numbers, a rate of only \NeLratexy$^\circ$/s uses up the whole \SI{\NeLx}{m} along the rail (\cref{fig:17:coupling}). An envelope written for the centre of mass, with a separate tilt limit and no rate limit, cannot see this.
+
+\begin{table}[t]
+\centering\small
+\caption{One-at-a-time limits from the nominal geometry \tagM, compared with a legged landing of the same booster (\cref{sec:17:pad}).}
+\label{tab:17:limits}
+\begin{tabular}{@{}lccl@{}}
+\toprule
+Quantity & Tower catch & Legs on a pad & Catch limit set by \\
+\midrule
+Position along arm, $x$ (m) & \NeLx & \NelegX & rail length \\
+Position across, $y$ (m) & \NeLy & \NelegX & open-arm gap \\
+Descent speed (m/s) & \NeLvdown & \NelegVd & bumper band and closing time \\
+Sideways speed, $x$ / $y$ (m/s) & \NeLvx\ / \NeLvy & \NelegVs & rail, gap and closing time \\
+Tilt (deg) & \NeLtilt & \NelegTilt & engine skirt vs.\ tower \\
+Pitch/yaw rate (deg/s) & \NeLratexy & -- & pins drift along the rail \\
+Roll (deg) & \NeLroll & -- & stabilizer pins \\
+Roll rate (deg/s) & \NeLratez & -- & stabilizer pins \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.49\textwidth]{fig17_vertical}\hfill
+  \includegraphics[width=0.49\textwidth]{fig17_coupling}
+  \caption{(a) Allowed pin height above the rail at the start of closing, versus descent speed (shaded) \tagM. The star is the nominal aim point used in \cref{sec:17:sensitivity} (\SI{\NevNom}{m/s}, \SI{\NehNom}{m}). (b) Offset of the pins along the arm that remains after tilt and pitch rate have used their share \tagM.}
+  \label{fig:17:vertical}
+  \label{fig:17:coupling}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\section{Writing the limits as convex constraints}
+\label{sec:17:convex}
+
+The main point: with small angles, all nine limits become convex constraints. A conservative correction for the neglected terms keeps the convex set inside the true one.
+
+For the optimizer we write the attitude with two small tilt angles $\boldsymbol\theta = (\theta_x,\theta_y)$ (rotations about $x$ and $y$) and a roll angle $\phi$. Then $\mathbf b_3 \approx (\theta_y, -\theta_x, 1)$, $\mathbf b_2 \approx (-\phi, 1, \theta_x)$ and $\boldsymbol\omega\times\ell\mathbf e_3 \approx \ell(\omega_y, -\omega_x, 0)$, so $\mathbf s$ and $\dot{\mathbf s}$ are linear in the state. Limits 1, 2, 4, 5, 8 and 9 become sums of absolute values or linear inequalities (limit 4 is linear in the pin height and descent speed). Limits 3 and 7 are second-order cones. Limit 6 is a convex quadratic: $\dot s_z^2 + 2g(\ldots) \le v_{\text{imp}}^2$.
+
+The small-angle form drops second-order terms. One example is $\ell(1-\cos T)$ in height, where $T = \|\boldsymbol\theta\| + t_c\|\boldsymbol\omega_{xy}\|$ is the largest tilt during closing. We add each dropped term back as a convex upper bound, such as $\ell(1-\cos T) \le \ell T^2/2$. A product of two small angles $ab$ is bounded by $\tfrac12(\tfrac{b_m}{a_m}a^2 + \tfrac{a_m}{b_m}b^2)$, which is convex and exact at the limits $(a_m, b_m)$. The full list is in \texttt{capture/envelope.py}. The result is still convex. So it can be used directly inside a successive-convexification problem (Chapter~\ref{ch:18}).
+
+\paragraph{Check.} We used three geometries: nominal, and two corners of the ranges. For each one, we sampled \num{200000} states uniformly near the boundary of the envelope. We compared the convex set with the exact nonlinear check \tagM. In all \num{600000} samples, the convex set accepted \NeinnerFalseAll\ states that the exact check rejected. The price is conservatism: near the boundary, the convex set keeps \NeinnerConvex\ of the \NeinnerExact\ exact-feasible samples at nominal geometry. The error budget of \cref{sec:17:sensitivity} is what a guidance law would face. Under that budget, the catch probability is \NecvxConvex\,\% with the convex set and \NecvxExact\,\% with the exact one. The unit tests (\texttt{tests/test\_ch17.py}) do three things. They repeat the inside-check. They test that the constraints follow cvxpy's convexity rules. They also check that the optimizer recovers the descent-speed limit of \cref{tab:17:limits}.
+
+This is a sampling check, not a proof: rare states outside our samples could still violate it \tagA. In the simulator, every catch is judged by the exact check, never by the convex one.
+
+% ----------------------------------------------------------------------------
+\section{Sensitivity: which limit binds first}
+\label{sec:17:sensitivity}
+
+The main point: under an even error budget, the vertical window (descent and drop) and roll alignment fail first. The most important unknown dimensions are the stabilizer-pin range, the shock stroke and the arm closing time.
+
+To see which limit matters, we need typical errors at the moment the arms close. We do not have them yet: they are the output of Part~III. So we use an \emph{illustrative} error budget \tagA, $1\sigma$ per axis. Position \SI{0.3}{m} horizontal and \SI{0.2}{m} vertical, velocity \SI{0.1}{m/s}, tilt \SI{0.3}{\degree}, pitch and yaw rate \SI{0.1}{\degree/s}, roll \SI{0.5}{\degree}, roll rate \SI{0.1}{\degree/s}. The aim point is the star in \cref{fig:17:vertical}. With \num{200000} samples, \NepCatch\,\% are caught. With the budget doubled, \NepCatchTwo\,\% are caught \tagM. Among the failures at the nominal budget, the first limit to fail is the drop onto the rails in \Nebindimpact\,\%, pins below the rail at the end of closing in \Nebindaboverail\,\%, roll alignment in \Nebindroll\,\% and pins off the rail in \Nebindrailx\,\% (\cref{fig:17:sensitivity}b).
+
+\Cref{fig:17:sensitivity}a moves one dimension at a time across its range. The largest effect comes from the \NetornTop: at its low end the catch probability falls from \NetornBase\,\% to \NetornTopLo\,\%. Next is the \NetornSecond\ (\NetornSecondLo\,\% at its low end), then the arm closing time. The open-arm gap and pin sizes matter little under this budget.
+
+\paragraph{What this means.} Two things. First, the limits that bind come from \emph{time} (closing time) and \emph{roll}. Box envelopes on the centre of mass do not contain these limits. Second, the conclusions of Part~III depend on dimensions that SpaceX does not publish. So Chapter~\ref{ch:19} repeats the comparison with each of the three most sensitive dimensions at its low and high value, one at a time, not only at nominal values.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig17_sensitivity}
+  \caption{(a) Catch probability under the illustrative error budget when one dimension is set to the low (circle) or high (square) end of its range; dashed: nominal \tagM. (b) Share of samples that violate each limit at nominal geometry \tagM.}
+  \label{fig:17:sensitivity}
+\end{figure}
+
+\paragraph{Published box envelopes against the derived one.} We sampled states uniformly inside each envelope of \cref{tab:17:prior}. We read its position target as our pin point at its nominal height \tagA. Then we checked the states against the derived envelope. The derived envelope rejects \NepriorA\,\% of the states that the Aidenn8 envelope accepts, \NepriorH\,\% for Hypnotic008 and \NepriorM\,\% for Muzenitov \tagM. Most rejections in the first two come from descent speed: their limit is above our \SI{\NeLvdown}{m/s}. This does not show that their envelopes are wrong, because our dimensions are assumptions too. It shows that the numbers matter a great deal, and that they should come with reasons.
+
+% ----------------------------------------------------------------------------
+\section{Comparison with a landing-pad envelope}
+\label{sec:17:pad}
+
+The main point: compared with legs on a pad, the tower catch accepts a much smaller envelope in return for having no leg mass.
+
+For comparison we give the same booster hypothetical legs \tagA: footprint radius \SI{10}{m}, centre of mass \SI{25}{m} above the feet, leg stroke \SI{0.5}{m} at $3g$, pad radius \SI{40}{m}. The touchdown speed limit follows from \cref{eq:17:vimp} with the leg stroke. A rigid booster tips over if its kinetic energy can lift the centre of mass over the edge of the footprint. The condition $\tfrac12 v^2 \le g(\sqrt{r_f^2 + h^2} - h)$ allows \SI{\NelegVs}{m/s} sideways. At rest, the booster stays upright up to $\arctan(r_f/h) = \NelegTilt^\circ$ of tilt.
+
+\Cref{tab:17:limits} compares the two. The pad allows about 20 times more position error, 6 times more tilt and 5 times more descent speed. It has no rate or roll limit at all, because the legs touch down in a fraction of a second and nothing must be lined up. The catch saves the mass of the legs (Elon Musk gave this as a main reason in 2021 \cite{universetoday2021catch}). It also puts the booster straight back on the launch mount. But it moves the difficulty into guidance: in the final seconds, guidance must hold position, attitude, rate, roll and descent speed all at once.
+
+% ----------------------------------------------------------------------------
+\section{Limits of this chapter}
+\label{sec:17:limits-of}
+
+\begin{itemize}
+  \item All dimensions except the diameter are assumptions. The ranges are our judgement, not measurements. Photographs and videos of the tower could narrow them; we have not done that.
+  \item The model is kinematic. It does not model arm dynamics, contact forces, bumper friction, the loads in the tower or the booster structure, or the engines' thrust during closing.
+  \item We assume that the arms close symmetrically about the nominal axis, at a fixed time. In reality, the ground system can adapt the timing of the close. A free closing time would enlarge the envelope.
+  \item The illustrative error budget is not a result. It only ranks the limits; the real budget comes from Part~III.
+  \item The convex form is checked by sampling, not proven to be inside the exact set.
+\end{itemize}

@@ -1,0 +1,130 @@
+%% ============================================================================
+%% Chapter 9: Systems and Control Basics
+%% Label: Supporting. Writing phase: 2.
+%% Code: thesis/ch09/figures/make_ch09.py. Macros: \Nj.
+%% ============================================================================
+\input{ch09/ch09_numbers}
+
+\chapter{Systems and Control Basics}
+\label{ch:09}
+\chapterstatus{Supporting}{2}{Draft v0.1 (2026-11-04)}
+
+\begin{plainbox}
+When you hold a broom upright on your palm, you watch it, see it start to fall, and move your hand to catch it. That loop, ``measure, compare with what you want, act'', is feedback, and it is how every rocket stays upright and lands. This chapter gives the four ideas the rest of the thesis uses: how to write a system as equations (state-space models), what makes a feedback loop stable, and three ways to choose the action: PID, LQR and model predictive control (MPC).
+
+One example runs through the chapter: a booster hovering on its three centre engines. It has a twist that matters for the catch: the engines cannot throttle below 40\,\%, so the booster can push up hard but can hardly push itself down.
+\end{plainbox}
+
+\paragraph{Why this chapter matters for the thesis.} Chapters~\ref{ch:11} to \ref{ch:18} use these tools without re-deriving them: the attitude and position loops are PID (Chapters~\ref{ch:14} and \ref{ch:16}), the navigation filter is a state-space model (Chapter~\ref{ch:11}), and two of the three guidance laws of Part~III are model predictive controllers.
+
+% ----------------------------------------------------------------------------
+\section{State-space models}
+\label{sec:09:ss}
+
+The main point: a state-space model lists the few numbers (the state) that, with the inputs, fully determine the future, and writes how they change.
+
+A linear state-space model is
+\begin{equation}
+  \dot{\mathbf x} = A\mathbf x + B\mathbf u + \mathbf w, \qquad \mathbf y = C\mathbf x + \mathbf v,
+  \label{eq:09:ss}
+\end{equation}
+with state $\mathbf x$, input $\mathbf u$, measurement $\mathbf y$, and disturbances $\mathbf w$, $\mathbf v$ \cite{astrom_murray}. Nonlinear systems are written $\dot{\mathbf x} = f(\mathbf x,\mathbf u)$ and linearised about an operating point when needed (Chapter~\ref{ch:13} does this inside the guidance optimizer).
+
+\paragraph{The hover example.} Consider only vertical motion. Let $h$ be the height error above the target, $v$ the vertical speed, and $a_T$ the thrust acceleration actually produced by the engines, which follows the command $u$ with a lag $\tau = \SI{0.1}{s}$ (Chapter~\ref{ch:16}) \tagA:
+\begin{equation}
+  \dot h = v, \qquad \dot v = a_T - g + d, \qquad \dot a_T = (u - a_T)/\tau ,
+  \label{eq:09:hover}
+\end{equation}
+where $d$ is a disturbance acceleration (gusts, thrust error). So $\mathbf x = (h, v, a_T)$ and
+$A = \left(\begin{smallmatrix} 0 & 1 & 0\\ 0 & 0 & 1\\ 0 & 0 & -1/\tau \end{smallmatrix}\right)$, $B = (0, 0, 1/\tau)^\top$.
+
+\paragraph{The limit.} Three Raptor~3 engines give 40 to 100\,\% of \SI{2452}{kN} each \cite{wiki_raptor} \tagE. For a \SI{320}{t} booster (Chapter~\ref{ch:16}) \tagA, the thrust acceleration lies between \SI{\NjuMin}{m/s^2} and \SI{\NjuMax}{m/s^2}. Gravity is \SI{9.81}{m/s^2}, so the engines can accelerate the booster \emph{upward} by up to \SI{13}{m/s^2}, but \emph{downward} by at most \SI{\NjaDown}{m/s^2}, much less than one-tenth of $g$. A controller that wants to stop a climb or speed up a descent quickly cannot.
+
+% ----------------------------------------------------------------------------
+\section{Feedback, stability and robustness}
+\label{sec:09:stability}
+
+The main point: a feedback loop is stable if every disturbance dies out; robustness is how much the real system may differ from the model before that stops being true.
+
+With a linear feedback law $\mathbf u = -K\mathbf x$, the closed loop is $\dot{\mathbf x} = (A - BK)\mathbf x$. It is stable if all eigenvalues of $A - BK$ have negative real parts; each eigenvalue $\lambda$ gives a motion like $e^{\lambda t}$ \cite{astrom_murray}. The real part sets how fast a disturbance dies out, the imaginary part how much it oscillates.
+
+Real systems differ from their models: the delay is longer, the gain is different, the structure bends. \emph{Gain margin} says by what factor the loop gain may grow before the loop becomes unstable; \emph{phase margin} says how much extra delay (expressed as phase) it tolerates. Launch vehicles typically require at least \SI{6}{dB} and \SI{30}{\degree} in the nominal case \cite{nesc2022margins} (Chapter~\ref{ch:14}). Two effects in this thesis eat into margins: actuator delay and lag (Chapter~\ref{ch:14}), and the gimbal's ``tail-wag'' right-half-plane zero, which limits how fast the sideways loop of a tall booster can be (Chapter~\ref{ch:16}).
+
+Saturation is outside linear theory. When the actuator hits its limit, the loop is open: whatever the controller asks beyond the limit has no effect. The hover example shows the two problems this causes.
+
+% ----------------------------------------------------------------------------
+\section{PID control, with a hovering-vehicle example}
+\label{sec:09:pid}
+
+The main point: PID acts on the present error (P), its past (I) and its trend (D); it is simple and robust, but it does not know about limits unless you tell it.
+
+The PID law for the hover is
+\begin{equation}
+  u = g + k_p\,(-h) + k_d\,(-v) + k_i \int (-h)\,dt ,
+  \label{eq:09:pid}
+\end{equation}
+where $g$ is a feedforward of the hover thrust. Ignoring the short lag, \eqref{eq:09:hover} with \eqref{eq:09:pid} has the characteristic polynomial $s^3 + k_d s^2 + k_p s + k_i$. Choosing it equal to $(s^2 + 2\zeta\omega_n s + \omega_n^2)(s + \omega_i)$ places the poles (\emph{pole placement}, the method of Chapter~\ref{ch:14}). With $\omega_n = \SI{0.8}{rad/s}$, $\zeta = 0.9$ and $\omega_i = \SI{0.15}{rad/s}$ \tagA:
+\begin{equation*}
+  k_d = 2\zeta\omega_n + \omega_i = \Njkd, \quad k_p = \omega_n^2 + 2\zeta\omega_n\omega_i = \Njkp, \quad k_i = \omega_n^2\omega_i = \Njki .
+\end{equation*}
+
+\paragraph{The scenario.} The booster starts \SI{15}{m} above the target, descending at \SI{3}{m/s}; at $t = \SI{12}{s}$ a steady downward disturbance of \SI{1}{m/s^2} begins \tagA. \Cref{fig:09:hover} shows the result for each controller and \cref{tab:09:hover} the numbers \tagM.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig09_hover}
+  \caption{Hovering booster, vertical motion. (a) Height above the target; the dashed line marks the start of the disturbance. (b) Thrust command; dashed: minimum thrust (40\,\%), dotted: hover \tagM.}
+  \label{fig:09:hover}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\caption{Hover example \tagM. Undershoot: lowest point below the target before the disturbance. Settle: last time outside $\pm\SI{0.3}{m}$ before the disturbance (\SI{12}{s} = never settled). Disturbance: largest error after it. Final: error at \SI{20}{s}.}
+\label{tab:09:hover}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Controller & Undershoot (m) & Settle (s) & Disturbance (m) & Final (m) \\
+\midrule
+PID with anti-windup & \NjpidUnder & \NjpidSettle & \NjpidDist & \NjpidFinal \\
+PID without anti-windup & \NjnowindUnder & \NjnowindSettle & \NjnowindDist & \NjnowindFinal \\
+PID if thrust were unlimited & \NjfreeUnder & \NjfreeSettle & \NjfreeDist & \NjfreeFinal \\
+LQR & \NjlqrUnder & \NjlqrSettle & \NjlqrDist & \NjlqrFinal \\
+MPC & \NjmpcUnder & \NjmpcSettle & \NjmpcDist & \NjmpcFinal \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What happens.} In the first seconds every controller wants to slow the descent less, or even push the booster down, and the thrust command sits at the 40\,\% floor (\cref{fig:09:hover}b). While it sits there, the integrator of a naive PID keeps adding up error it cannot act on. When the booster finally needs thrust, the stored integral first has to unwind, and the booster sinks \SI{\NjnowindUnder}{m} below the target. \emph{Anti-windup} (here: stop integrating while the command is limited, as in Chapters~\ref{ch:14} and \ref{ch:16}) reduces this to \SI{\NjpidUnder}{m}. The slow integrator also means the PID has not settled within \SI{12}{s}.
+
+% ----------------------------------------------------------------------------
+\section{LQR}
+\label{sec:09:lqr}
+
+The main point: the linear-quadratic regulator chooses the feedback gains that minimise a weighted sum of state error and control effort, for the linear model.
+
+LQR minimises
+\begin{equation}
+  J = \int_0^\infty \left(\mathbf x^\top Q\,\mathbf x + \mathbf u^\top R\,\mathbf u\right) dt
+  \label{eq:09:lqr}
+\end{equation}
+for the linear model \eqref{eq:09:ss}. The optimal law is $\mathbf u = -K\mathbf x$ with $K = R^{-1}B^\top P$, where $P$ solves the algebraic Riccati equation $A^\top P + PA - PBR^{-1}B^\top P + Q = 0$ \cite{anderson_moore}. The weights are the design knobs: larger $Q$ means tighter tracking, larger $R$ gentler control. For the hover, $Q = \mathrm{diag}(1, 1, 0)$ and $R = 0.5$ \tagA\ give $K = (\NjkLh,\ \NjkLv,\ \NjkLa)$ and closed-loop poles no slower than $\NjlqrPoleSlow$\,s$^{-1}$ \tagM.
+
+LQR settles in \SI{\NjlqrSettle}{s} with almost no undershoot, faster than the PID. It has no integral action, so a steady disturbance leaves a steady error (\SI{\NjlqrFinal}{m} at the end). The usual fixes are to add an integrator state, or to estimate the disturbance and cancel it, which is what the disturbance observer of Chapter~\ref{ch:16} does. LQR also does not know the thrust limits; it only happens to respect them reasonably here.
+
+% ----------------------------------------------------------------------------
+\section{Model predictive control}
+\label{sec:09:mpc}
+
+The main point: MPC solves a small optimisation problem at every step: it plans the next few seconds with the model and the limits, applies the first part of the plan, and plans again.
+
+At each update, MPC solves
+\begin{equation}
+  \min_{u_0,\dots,u_{N-1}} \sum_{k=1}^{N} \left(q_h h_k^2 + q_v v_k^2\right) + r\,(u_k - g)^2
+  \quad\text{s.t.}\quad \mathbf x_{k+1} = A_d\mathbf x_k + B_d u_k + \mathbf c,\quad u_{\min} \le u_k \le u_{\max},
+  \label{eq:09:mpc}
+\end{equation}
+from the current state, where $A_d$, $B_d$ are the model discretised over $\Delta t$ and $\mathbf c$ is the effect of gravity \cite{rawlings2017}. Because the limits are \emph{in} the problem, the plan already accounts for the fact that the booster cannot push itself down: it starts braking early and arrives without undershoot (\cref{fig:09:hover}a). Here $N = 50$ steps of \SI{0.1}{s} (a \SI{5}{s} horizon), $q_h = q_v = 1$, $r = 0.01$ \tagA; each problem is a small quadratic program, solved in \SI{\NjmpcMed}{ms} (median) with CVXPY and Clarabel \tagM.
+
+MPC is the best of the four here, but it is not free. It needs a model, a solver that always returns a usable answer in time, and, like LQR, integral action or a disturbance estimate to remove steady errors (final error \SI{\NjmpcFinal}{m}). Chapter~\ref{ch:13} extends the idea to the full nonlinear landing problem, and Chapter~\ref{ch:18} builds the catch guidance laws B and S on it, with the disturbance observer supplying the disturbance estimate.
+
+% ----------------------------------------------------------------------------
