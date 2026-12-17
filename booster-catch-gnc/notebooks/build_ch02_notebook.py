@@ -9,7 +9,7 @@ cells = [
     md("# Chapter 2: The Physics of Rocket Flight, worked examples\n\n"
        "Each section matches a worked example (W1 to W8) in `thesis/ch02/ch02.tex`.\n"
        "Labels: **[P]** public, **[E]** public estimate, **[M]** model, **[A]** assumption.\n\n"
-       "The teaching vehicle is *Falcon 9-class*: close to public figures, not a model of the real Falcon 9."),
+       "The reference vehicle is *Falcon 9-class*: close to public figures, not a model of the real Falcon 9."),
     code("import sys, json, pathlib\n"
          "ROOT = pathlib.Path.cwd().parent if pathlib.Path.cwd().name == 'notebooks' else pathlib.Path.cwd()\n"
          "sys.path.insert(0, str(ROOT))\n"

@@ -39,7 +39,7 @@ def main():
         N[f"{key}Med"], N[f"{key}P"], N[f"{key}Max"] = (1e3 * x for x in np.percentile(t, [50, 99, 100]))
         N[f"{key}Fails"] = int(sum(e["n_fail"] for e in r))
         N[f"{key}N"] = len(r)
-    # v1.0 review: selected S with 0.15 s delay on all 1000 test seeds, against the main campaign
+    # final review: selected S with 0.15 s delay on all 1000 test seeds, against the main campaign
     r = sorted([e for e in test if e["variant"] == "sel" and abs(e["delay"] - 0.15) < 1e-9], key=lambda e: e["seed"])
     s_ = np.array([e["caught"] for e in r], float)
     c_ = np.array([main_[("C", e["seed"])]["caught"] for e in r], float)

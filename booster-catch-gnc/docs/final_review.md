@@ -1,6 +1,6 @@
-# v1.0 review record (2026-11-06)
+# Final review record (2026-11-06)
 
-Three independent checks were run on draft v0.0.30 before the v1.0 release:
+Three independent checks were run on draft v0.0.30 before the final release:
 
 1. a cold read of the whole PDF text by a reviewer agent that had not seen how the thesis was written (55 findings);
 2. a check of every cited web source (94 URLs) against the sentences that cite it, by two agents using only web fetch and web search;
@@ -76,4 +76,4 @@ All 94 cited web sources were reachable (the X post and two catalogue pages refu
 
 ## 3. Rebuild
 
-See the progress log entry for v1.0: unit tests pass, and every chapter script was rerun from the saved logs.
+See the progress log entry for the final release: unit tests pass, and every chapter script was rerun from the saved logs.

@@ -16,7 +16,7 @@ __pycache__/
 *.toc
 *.synctex.gz
 # Preview images (the PDFs are the figures used by LaTeX)
-thesis/**/figures/out/*.png
+booster-catch-gnc/thesis/**/figures/out/*.png
 # OS
 .DS_Store
 # compiled C++ benchmark

@@ -60,5 +60,5 @@ if __name__ == "__main__":
         run([(v, s, 0.0) for s in range(300000, 300050) for v in VARIANTS], RUNS / "explore_fast_dev.jsonl")
     else:
         v, delay = sys.argv[2], float(sys.argv[3])
-        hi = int(sys.argv[4]) if len(sys.argv) > 4 else 200      # v1.0 review: extended to all 1000 test seeds
+        hi = int(sys.argv[4]) if len(sys.argv) > 4 else 200      # final review: extended to all 1000 test seeds
         run([(v, s, delay) for s in range(hi)], RUNS / "explore_fast_test.jsonl")

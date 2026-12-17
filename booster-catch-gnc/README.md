@@ -6,7 +6,7 @@ Code, data and LaTeX source for the thesis
 
 Authors: **Ankita Virani** and **Mohit Kapadiya** · November 2026 · Text CC BY 4.0, code MIT
 
-The compiled thesis is `thesis/main.pdf`. Every number in it that the thesis computes is written into the text by the code in this repository, and every factual claim carries a label: [P] primary source, [E] secondary source or estimate, [M] computed here, [A] assumption or argument. The claims ledgers and Reviewer-2 notes for each chapter are in `docs/`.
+The compiled thesis is `thesis/main.pdf`. Every number in it that the thesis computes is written into the text by the code in this repository, and every factual claim carries a label: [P] primary source, [E] secondary source or estimate, [M] computed here, [A] assumption or argument. The claims ledgers and review notes for each chapter are in `docs/`.
 
 ## What the thesis asks and finds
 
@@ -31,7 +31,7 @@ data/         NASA 6-DoF check-case data used in gate 2 (Ch. 16)
 tests/        pytest unit tests
 notebooks/    Chapter 2 worked-example notebook
 tools/        thesis structure generator and appendix generator (make_appendices.py)
-docs/         pre-registration, literature search, claims ledgers, Reviewer-2 notes, release notes
+docs/         pre-registration, literature search, claims ledgers, review notes
 thesis/
   main.tex, structure.tex, references.bib, main.pdf
   frontmatter/, appendices/
@@ -72,7 +72,7 @@ The exploratory analyses of Chapter 19 are separate scripts: `thesis/ch19/explor
 
 ## Demo
 
-Open `web/catch_demo.html` in any browser: fly the last 25 seconds of a catch with your own wind, gusts, navigation error and engine failure. It is a simplified teaching model, not the thesis simulator.
+Open `web/catch_demo.html` in any browser: fly the last 25 seconds of a catch with your own wind, gusts, navigation error and engine failure. It is a simplified model for demonstration, not the thesis simulator.
 
 ## Licence and citation
 
@@ -80,6 +80,6 @@ Open `web/catch_demo.html` in any browser: fly the last 25 seconds of a catch wi
 - Thesis text, figures and documents: CC BY 4.0 (`LICENSE-text`).
 - Please cite using `CITATION.cff` (GitHub shows a "Cite this repository" button).
 
-## Status
+## Limitations
 
-Complete. Known limitations of the model and the comparison are listed in Chapters 19 and 24. How to make a public release is described in `docs/RELEASE.md`.
+Known limitations of the model and the comparison are listed in Chapters 19 and 24.

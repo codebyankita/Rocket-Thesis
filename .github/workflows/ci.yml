@@ -1,5 +1,5 @@
-# Continuous integration: run the unit tests on every push and pull request,
-# and build the thesis PDF. Basilisk is installed so that the gate 2 cross-check runs.
+# Continuous integration: run the unit tests and build the thesis PDF.
+# Basilisk is installed so that the gate 2 cross-check runs.
 name: ci
 # Runs only when started by hand (Actions tab, "Run workflow"): the full install needs
 # gfortran (rocketcea) and Basilisk, which take a while on a fresh runner.
